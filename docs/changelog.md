@@ -1,5 +1,12 @@
 # Patch notes
 
+## 0.5.104 - 2026-12-07
+
+- Imperium 2.7.0: Fundae SRM Pod extra fragmentation damage is 240 a hit.
+- Ship and Weapon Pack 1.17.0: Heavy Ion Blaster arcs deal 62.5 damage each.
+- IX Revival 1.5.1: Conversion Lance explosion is 1400.
+- Stardust Ventures 0.9.7: Added the Solar Flare's Solar Wind system (fighter damage +20%).
+
 ## 0.5.103 - 2026-11-27
 
 - S-mods: S-mod planning is faster. Each s-mod set's fit is searched once per ship and reused by every pass, including "Wait for the best hullmods".

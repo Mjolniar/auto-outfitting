@@ -265,3 +265,4 @@ roider_flareLauncher,PD_NEED,0.85,1.0,Ring Flare Launcher: no use limit.
 armaa_flarelauncher_active,PD_NEED,0.85,1.0,Active Flare Launcher (Caymon).
 ii_flares,PD_NEED,0.9,1.0,Imperial Flares: 5 uses.
 uaf_flarelauncher,PD_NEED,0.9,1.0,Ship Flare System: 5 uses.
+stardust_solarwind,WING_DMG,1.25,0.58,"Solar Wind (Stardust Ventures 0.9.7, Solar Flare): own fighters damage +20%, speed +25%, range +16.5% for 20 s every 31 s; counted as x1.25 (judgment)"
