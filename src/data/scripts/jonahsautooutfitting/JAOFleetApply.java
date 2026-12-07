@@ -192,7 +192,11 @@ final class JAOFleetApply {
                 }
             }
         }
-        for (FleetMemberAPI m : planned) JAOFleetPlan.addMountedWithModules(live(m, false), w, f);
+        // 0.5.105: a civilian logistics plan never fits its modules, so their gear stays theirs (it was offered to the warships too)
+        for (FleetMemberAPI m : planned) {
+            if (JAOSettings.civilianLogistics && JAOOptimizer.civilian(m.getHullSpec())) JAOFleetPlan.addMounted(live(m, false), w, f);
+            else JAOFleetPlan.addMountedWithModules(live(m, false), w, f);
+        }
         // 0.5.81 (user 11/23): one of every weapon (and wing, from Hub II) the Reverse Engineering Hub here hasn't done is set
         // aside for its storage before the plan; locked ships and the refit screen's stock-variant ship keep theirs
         reverseHere = JAOReverse.present() && JAOFleetOptions.reverse() ? JAOReverse.storage(market) : null;
@@ -558,7 +562,8 @@ final class JAOFleetApply {
             try {
                 ShipVariantAPI v = live(s.member, true);
                 strip(v, off);
-                for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
+                // 0.5.105: a civilian plan's modules keep their gear
+                if (!s.civilian) for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
                     // 0.5.102: no_autofit modules keep what they carry (armaa Spriggan Weapons Pack: 0 OP, its missile is the hull's own)
                     if (JAOOptimizer.noAutofit(v.getModuleVariant(slot))) continue;
                     ShipVariantAPI mv = module(v, slot);
@@ -620,7 +625,7 @@ final class JAOFleetApply {
                 done.add(s.member);
                 ShipVariantAPI v = live(s.member, true);
                 missing += fit(v, s.plan, used, s.scripted);
-                for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
+                if (!s.civilian) for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
                     if (JAOOptimizer.noAutofit(v.getModuleVariant(slot))) continue;
                     ShipVariantAPI mv = module(v, slot), mp = s.plan.getModuleVariant(slot);
                     if (mv == null || mp == null) continue;

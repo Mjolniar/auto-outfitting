@@ -1,5 +1,10 @@
 # Patch notes
 
+## 0.5.105 - 2026-12-07
+
+- Optimize fleet: Civilian ships with modules keep their module weapons and wings. Fixed those items also being planned onto warships, which left empty mounts.
+- Performance: Fits reuse the hullmod set's key while pricing weapon OP.
+
 ## 0.5.104 - 2026-12-07
 
 - Imperium 2.7.0: Fundae SRM Pod extra fragmentation damage is 240 a hit.

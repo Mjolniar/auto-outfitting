@@ -311,8 +311,18 @@ final class JAOShip implements JAOSearch.World {
     }
 
     String key(Set<String> mods) {
-        return String.join(",", new TreeSet<>(mods)) + "|s:" + String.join(",", new TreeSet<>(smods));
+        // 0.5.105: the last key again when the hullmods and the s-mod set are the same (JAOSearch.opUsed asks once per
+        // slot with one set; the key was rebuilt every time)
+        if (lastKey != null && lastKeySmods == smods && mods.size() == lastKeyMods.size() && lastKeyMods.containsAll(mods)) return lastKey;
+        String k = String.join(",", new TreeSet<>(mods)) + "|s:" + String.join(",", new TreeSet<>(smods));
+        lastKeyMods = new java.util.HashSet<>(mods);
+        lastKeySmods = smods;
+        lastKey = k;
+        return k;
     }
+
+    private Set<String> lastKeyMods, lastKeySmods;
+    private String lastKey;
 
     /** Puts exactly these non-built-in hullmods on the work variant, the planned s-mods as s-mods. */
     void setMods(Set<String> mods) {
