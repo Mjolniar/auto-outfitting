@@ -576,6 +576,20 @@ class JAOOptimizer {
      * 0.5.95: everything this fit's search and s-mod plan read, one labelled line each (Memo); null for fits that aren't
      * kept (plans, station fits, the civilian logistics fit).
      */
+    /** 0.5.106: skill id:level for every skill above level 0, sorted ("-" without stats). */
+    static String skillSig(MutableCharacterStatsAPI stats) {
+        if (stats == null) return "-";
+        List<String> out = new ArrayList<>();
+        try {
+            for (com.fs.starfarer.api.characters.MutableCharacterStatsAPI.SkillLevelAPI s : stats.getSkillsCopy())
+                if (s != null && s.getSkill() != null && s.getLevel() > 0f) out.add(s.getSkill().getId() + ":" + s.getLevel());
+        } catch (Throwable t) {
+            return "?";
+        }
+        java.util.Collections.sort(out);
+        return out.toString();
+    }
+
     private String memoKey(ShipHullSpecAPI hull, List<AvailableWeapon> weapons, List<AvailableFighter> fighters, Set<String> keepMods,
                            List<String> modCands, int hullOp, int budget, JAOModel.Params p, JAOStyle st, JAOShip world) {
         if (planning || stationFit() || civilianFit) return null;
@@ -597,7 +611,11 @@ class JAOOptimizer {
             k.append("op: ").append(hullOp).append(' ').append(budget).append(' ').append(plugin.getMaxVents(hull.getHullSize()))
                     .append(' ').append(plugin.getMaxCaps(hull.getHullSize())).append('\n');
             k.append("params: ").append(st).append(' ').append(p.sig()).append('\n');
-            k.append("captain: ").append(m == null || m.getCaptain() == null ? "-" : m.getCaptain().getId()).append(' ').append(world.captainSkills).append('\n');
+            // 0.5.106: the captain's and the player's skill levels (captainSkills is empty until the first ship(); a skill
+            // picked or made elite within the memo window reused the old fit)
+            k.append("captain: ").append(m == null || m.getCaptain() == null ? "-" : m.getCaptain().getId()).append(' ')
+                    .append(skillSig(m == null || m.getCaptain() == null ? null : m.getCaptain().getStats()))
+                    .append(" player ").append(skillSig(Global.getSector().getPlayerStats())).append('\n');
             int[] why = new int[4];
             int limit = module ? 0 : smodLimit(why);
             k.append("s-mod limit: ").append(plugin.option(JAOAutofitPlugin.SMODS)).append(' ').append(limit).append(' ').append(java.util.Arrays.toString(why))
