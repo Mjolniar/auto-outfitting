@@ -1,5 +1,10 @@
 # Patch notes
 
+## 0.5.111 - 2026-12-07
+
+- Autofit: Fixed weapons and LPCs bought from a market going uncharged when the Optimal fit failed and the game's autofit took over.
+- Autofit: Bought LPCs are recorded under the game's own key, so a bay the game clears again drops its charge.
+
 ## 0.5.110 - 2026-12-07
 
 - Order fleet weapons (AoTD): Only ships sent to custom production use Tenebrium Cells. Fixed a ship over the budget, or one at the RAT settlement, holding the cells a covered ship needed.

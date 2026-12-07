@@ -74,9 +74,31 @@ public class JAOAutofitPlugin extends CoreAutofitPlugin {
             ShipVariantAPI fallback = JAOGoals.styleOf(target) == null ? target : JAOGoals.stockGoal(current.getHullSpec().getHullId());
             if (fallback == null) fallback = before;
             if (fallback != null) {
+                // 0.5.111: gear the Optimal fit already took from a market stays charged when it is still on the ship
+                // after the game's fit (that fit clears the records first; a slot it fills again records its own)
+                java.util.Map<String, AvailableWeapon> boughtW = new java.util.HashMap<>();
+                java.util.Map<String, AvailableFighter> boughtF = new java.util.HashMap<>();
+                for (java.util.Map.Entry<String, AvailableWeapon> e : fittedWeapons.entrySet()) if (e.getValue() != null && e.getValue().getSubmarket() != null) boughtW.put(e.getKey(), e.getValue());
+                for (java.util.Map.Entry<String, AvailableFighter> e : fittedFighters.entrySet()) if (e.getValue() != null && e.getValue().getSubmarket() != null) boughtF.put(e.getKey(), e.getValue());
                 fittedWeapons.clear();
                 fittedFighters.clear();
                 super.doFit(current, fallback, maxSMods, delegate);
+                try {
+                    String prefix = current.getHullVariantId() + "_";
+                    for (java.util.Map.Entry<String, AvailableWeapon> e : boughtW.entrySet()) {
+                        if (!e.getKey().startsWith(prefix)) continue;
+                        String slot = e.getKey().substring(prefix.length());
+                        if (e.getValue().getId().equals(current.getWeaponId(slot))) fittedWeapons.putIfAbsent(e.getKey(), e.getValue());
+                    }
+                    for (java.util.Map.Entry<String, AvailableFighter> e : boughtF.entrySet()) {
+                        if (!e.getKey().startsWith(prefix)) continue;
+                        int bay;
+                        try { bay = Integer.parseInt(e.getKey().substring(prefix.length())); } catch (NumberFormatException n) { continue; }
+                        if (e.getValue().getId().equals(current.getWingId(bay))) fittedFighters.putIfAbsent(e.getKey(), e.getValue());
+                    }
+                } catch (Throwable t2) {
+                    Global.getLogger(JAOAutofitPlugin.class).warn("Auto Outfitting: couldn't keep the purchase records after the fallback fit", t2);
+                }
             }
         }
     }

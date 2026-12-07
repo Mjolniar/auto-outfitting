@@ -338,7 +338,8 @@ class JAOOptimizer {
                 int index = Integer.parseInt(s.id.substring(3));
                 AvailableFighter f = (AvailableFighter) s.pick.entry;
                 delegate.fitFighterInSlot(index, f, current);
-                plugin.recordFighter(current.getHullVariantId() + "_" + s.id, f);
+                // 0.5.111: the core plugin's key (variant id + "_" + bay index), so its clearFighterSlot drops the record
+                plugin.recordFighter(current.getHullVariantId() + "_" + index, f);
             } else {
                 AvailableWeapon w = (AvailableWeapon) s.pick.entry;
                 int had = w.getSource() == null ? -1 : w.getSource().getNumWeapons(w.getId());
