@@ -876,13 +876,15 @@ final class JAOModel {
         float pct = s.rangePct[w.cls] + (w.beam ? s.beamPct : 0f);
         float flat = s.rangeFlat[w.cls] + (w.beam ? s.beamFlat : 0f);
         // Point Defense elite: point-defense weapons reach 200 further (the game skips PD missiles)
-        if ((w.pd || w.pdOnly) && w.cls != MIS) flat += w.beam ? s.pdBeamRange : s.pdRange;
-        // 0.5.101: the non-beam PD percent adds to the type percent; its multiplier applies to the whole range
-        float pdM = 1f;
-        if (w.pd && !w.beam && w.cls != MIS) { pct += s.pdPct; pdM = s.pdMult; }
+        // 0.5.107: the game reads the PD hint only (E.computeExtraRangeFlat); PD_ONLY alone gets no bonus
+        if (w.pd && w.cls != MIS) flat += w.beam ? s.pdBeamRange : s.pdRange;
+        // 0.5.101: the non-beam PD percent adds to the type percent. 0.5.107: its multiplier scales the base part only
+        // (E.computeExtraRangeMult), the flat part not (E.computeExtraRangeFlat); the beam PD multiplier scales both
+        float baseM = 1f, flatM = 1f;
+        if (w.pd && !w.beam && w.cls != MIS) { pct += s.pdPct; baseM = s.pdMult; }
         // 0.5.102: beam PD weapons get the beam PD percent and multiplier (the game's range code, as for non-beam PD)
-        if (w.pd && w.beam) { pct += s.pdBeamPct; pdM = s.pdBeamMult; }
-        float r = Math.max(0f, (base + base * pct / 100f + flat) * s.rangeMult[w.cls] * (w.beam ? s.beamMult : 1f) * pdM);
+        if (w.pd && w.beam) { pct += s.pdBeamPct; baseM = s.pdBeamMult; flatM = s.pdBeamMult; }
+        float r = Math.max(0f, ((base + base * pct / 100f) * baseM + flat * flatM) * s.rangeMult[w.cls] * (w.beam ? s.beamMult : 1f));
         if (w.cls != MIS && r > s.threshold) r = s.threshold + (r - s.threshold) * s.pastThreshold;
         return r;
     }

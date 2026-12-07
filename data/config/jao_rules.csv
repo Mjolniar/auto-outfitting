@@ -153,7 +153,7 @@ never_add,vice_convert_shuttle_dem,,ET: puts Kite (DEM) in bay 4 and removes its
 wing_mult,vice_modular_fleet_override,1.1,ET: fighter weapon damage +10%
 wing_mult,vice_fleet_override,1.15,ET: fighter weapon damage +15% (built in on 4 LG/Diktat carriers)
 wing_mult,tw_drone_tactics,1.03,TW: fighter weapon damage +3% (+5% with Drone Control Node and +7% with Enhanced Control Node)
-drones_only,vice_adaptive_drone_bay,SKR_remote;rat_autonomous_bays,ET: crewed wing in a non-built-in bay adds Drone Bay Malfunction (max CR -100%); needs the code change below
+drones_only,vice_adaptive_drone_bay,SKR_remote;rat_autonomous_bays;$xo_drone_tactics_is_active,ET: crewed wing in a non-built-in bay adds Drone Bay Malfunction (max CR -100%); needs the code change below
 # 0.5.43: build audit rules (Arma Armatura, UAF, Tahlan hullmods)
 removed_by,uaf_experimental_fighter,augmentedengines;additional_berthing;auxiliary_fuel_tanks;expanded_cargo_holds;hiressensors;operations_center;recovery_shuttles;surveying_equipment,UAF: Lynx (uaf_wing_lynx) removes these after ship creation
 removed_by,uaf_eyeseau_command,solar_shielding;surveying_equipment;ecm;eccm;nav_relay;operations_center;uaf_eyeseau_science,UAF: built into Aeria Charlotte; removes these after ship creation

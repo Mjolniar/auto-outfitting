@@ -99,6 +99,8 @@ final class JAOCompat {
             if (!r[0].equals("drones_only") || r[1].isEmpty()) continue;
             // on the ship at all (0.5.46: Adaptive Drone Bay counts when fitted)
             if (!v.hasHullMod(r[1])) continue;
+            // 0.5.107: AI Subsystem Integration acts only built into the hull or as an s-mod (AISubsystemIntegration.isBuiltInMod)
+            if (r[1].equals("vice_ai_subsystem_integration") && !(v.getHullSpec().isBuiltInMod(r[1]) || v.getSMods().contains(r[1]))) continue;
             boolean exempt = false;
             for (String e : r[2].split(";")) {
                 e = e.trim();

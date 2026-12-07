@@ -1,5 +1,12 @@
 # Patch notes
 
+## 0.5.107 - 2026-12-07
+
+- Range: The Point Defense skill's flat range goes only to weapons with the PD hint, as in the game.
+- Range: A non-beam PD range multiplier scales the weapon's range before flat bonuses, as in the game.
+- Emergent Threats: Carriers with AI Subsystem Integration fitted as an ordinary hullmod can fly crewed wings. Its drones-only rule applies only when it is built in or an s-mod.
+- Emergent Threats: Adaptive Drone Bay allows crewed wings under Drone Tactics, with AI Subsystem Integration as an s-mod or the Abomination Interface.
+
 ## 0.5.106 - 2026-12-07
 
 - Autofit: Fixed a new skill (or an elite upgrade) on the captain or the player not counting when the same ship was fitted again within 5 minutes.
