@@ -84,17 +84,23 @@ public class JAOAutofitPlugin extends CoreAutofitPlugin {
                 fittedFighters.clear();
                 super.doFit(current, fallback, maxSMods, delegate);
                 try {
-                    String prefix = current.getHullVariantId() + "_";
-                    for (java.util.Map.Entry<String, AvailableWeapon> e : boughtW.entrySet()) {
-                        if (!e.getKey().startsWith(prefix)) continue;
-                        String slot = e.getKey().substring(prefix.length());
-                        if (e.getValue().getId().equals(current.getWeaponId(slot))) fittedWeapons.putIfAbsent(e.getKey(), e.getValue());
-                    }
-                    for (java.util.Map.Entry<String, AvailableFighter> e : boughtF.entrySet()) {
-                        if (!e.getKey().startsWith(prefix)) continue;
-                        int bay;
-                        try { bay = Integer.parseInt(e.getKey().substring(prefix.length())); } catch (NumberFormatException n) { continue; }
-                        if (e.getValue().getId().equals(current.getWingId(bay))) fittedFighters.putIfAbsent(e.getKey(), e.getValue());
+                    // 0.5.113: the ship and its modules (module records carry the module variant's id)
+                    java.util.List<ShipVariantAPI> vs = new java.util.ArrayList<>();
+                    vs.add(current);
+                    for (String ms : current.getStationModules().keySet()) { ShipVariantAPI mv = current.getModuleVariant(ms); if (mv != null) vs.add(mv); }
+                    for (ShipVariantAPI v : vs) {
+                        String prefix = v.getHullVariantId() + "_";
+                        for (java.util.Map.Entry<String, AvailableWeapon> e : boughtW.entrySet()) {
+                            if (!e.getKey().startsWith(prefix)) continue;
+                            String slot = e.getKey().substring(prefix.length());
+                            if (e.getValue().getId().equals(v.getWeaponId(slot))) fittedWeapons.putIfAbsent(e.getKey(), e.getValue());
+                        }
+                        for (java.util.Map.Entry<String, AvailableFighter> e : boughtF.entrySet()) {
+                            if (!e.getKey().startsWith(prefix)) continue;
+                            int bay;
+                            try { bay = Integer.parseInt(e.getKey().substring(prefix.length())); } catch (NumberFormatException n) { continue; }
+                            if (e.getValue().getId().equals(v.getWingId(bay))) fittedFighters.putIfAbsent(e.getKey(), e.getValue());
+                        }
                     }
                 } catch (Throwable t2) {
                     Global.getLogger(JAOAutofitPlugin.class).warn("Auto Outfitting: couldn't keep the purchase records after the fallback fit", t2);

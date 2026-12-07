@@ -1,5 +1,10 @@
 # Patch notes
 
+## 0.5.113 - 2026-12-07
+
+- Autofit: A weapon or LPC the game refuses on Confirm is no longer charged.
+- Autofit: Gear bought for a ship's modules stays charged when the Optimal fit fails and the game's autofit takes over.
+
 ## 0.5.112 - 2026-12-07
 
 - Order fleet weapons: Counts the same gear Optimize fleet uses. Civilian ships' module gear, and all gear on locked civilian ships, is no longer counted as free for warships.

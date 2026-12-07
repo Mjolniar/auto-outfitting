@@ -338,15 +338,17 @@ class JAOOptimizer {
                 int index = Integer.parseInt(s.id.substring(3));
                 AvailableFighter f = (AvailableFighter) s.pick.entry;
                 delegate.fitFighterInSlot(index, f, current);
-                // 0.5.111: the core plugin's key (variant id + "_" + bay index), so its clearFighterSlot drops the record
-                plugin.recordFighter(current.getHullVariantId() + "_" + index, f);
+                // 0.5.111: the core plugin's key (variant id + "_" + bay index), so its clearFighterSlot drops the record.
+                // 0.5.113: only when the wing went in (the real delegate skips one that fails its checks; no charge then)
+                if (f.getId().equals(current.getWingId(index))) plugin.recordFighter(current.getHullVariantId() + "_" + index, f);
             } else {
                 AvailableWeapon w = (AvailableWeapon) s.pick.entry;
                 int had = w.getSource() == null ? -1 : w.getSource().getNumWeapons(w.getId());
                 delegate.fitWeaponInSlot(current.getSlot(s.id), w, current);
                 // the real delegate takes the weapon out of its cargo; the preview one doesn't
                 if (had > 0 && w.getSource().getNumWeapons(w.getId()) < had) real = !module;
-                plugin.recordWeapon(current.getHullVariantId() + "_" + s.id, w);
+                // 0.5.113: charged only when the weapon went in
+                if (w.getId().equals(current.getWeaponId(s.id))) plugin.recordWeapon(current.getHullVariantId() + "_" + s.id, w);
                 // the real delegate silently skips a weapon that fails its own checks: its OP then goes to flux below
                 if (!planning && !w.getId().equals(current.getWeaponId(s.id))) {
                     Global.getLogger(JAOOptimizer.class).warn("Auto Outfitting: " + w.getId() + " didn't go into "
