@@ -1,5 +1,10 @@
 # Patch notes
 
+## 0.5.110 - 2026-12-07
+
+- Order fleet weapons (AoTD): Only ships sent to custom production use Tenebrium Cells. Fixed a ship over the budget, or one at the RAT settlement, holding the cells a covered ship needed.
+- Order fleet weapons (AoTD): Earlier orders moved into AoTD's production count the cells they use.
+
 ## 0.5.109 - 2026-12-07
 
 - Autofit: Fixed the last weapons being refused on Confirm when the plan builds in a hullmod the ship already had.

@@ -135,6 +135,12 @@ final class JAOFleetPlanner {
             // 0.5.91: weapons and LPCs that use special items in AoTD's production (VoK's Abyss-Tech weapons use Tenebrium
             // Cells) are offered only as many times as the free items cover
             plan.specialFree = JAOProduction.specialFree();
+            // 0.5.110: earlier orders moved into AoTD's production use their items too
+            for (Line l : plan.moved) {
+                for (Map.Entry<String, Integer> e : JAOProduction.specialPerUnit(l.wing, l.id).entrySet())
+                    plan.specialFree.merge(e.getKey(), -e.getValue() * l.count, Integer::sum);
+            }
+            plan.specialFree.replaceAll((k, v) -> Math.max(0, v));
 
             List<AvailableWeapon> weapons = new ArrayList<>();
             List<AvailableFighter> fighters = new ArrayList<>();
@@ -205,10 +211,11 @@ final class JAOFleetPlanner {
             for (int i = 0; i < ships.size(); i++) { cost[i] = sums.get(i)[0]; stCost[i] = sums.get(i)[2]; }
             // 0.5.91: special items (Tenebrium Cells) go to the biggest ships first; a ship they don't cover isn't sent to
             // custom production this time (AoTD's order would wait for them)
-            boolean[] noItems = specialShort(ships, plan.specialFree);
-            int[] splitCost = cost.clone();
-            for (int i = 0; i < ships.size(); i++) if (noItems[i]) splitCost[i] = Integer.MAX_VALUE / 4;
-            int[] where = split(splitCost, stCost, plan.budget, st == null ? -1 : st.budget, plan.custom() || st == null);
+            // 0.5.110: only ships that go to custom production use the items (a ship over the budget or at the settlement
+            // took them before and left a covered ship waiting)
+            boolean[] noItems = new boolean[ships.size()];
+            int[] where = splitItems(cost, stCost, plan.budget, st == null ? -1 : st.budget, plan.custom() || st == null,
+                    specialNeeds(ships), plan.specialFree, noItems);
             for (int i = 0; i < ships.size(); i++) if (noItems[i] && where[i] == LATER) plan.specialLaterShips++;
             for (int i = 0; i < ships.size(); i++) {
                 if (where[i] == SETTLEMENT) {
@@ -257,6 +264,54 @@ final class JAOFleetPlanner {
     static final int LATER = 0, CUSTOM = 1, SETTLEMENT = 2;
 
     /** 0.5.91: per ship (fleet order), true when the free special items left don't cover its blueprint items' needs. */
+    /** 0.5.110: each ship's special items (Tenebrium Cells) for its blueprint items, in ship order. */
+    static List<Map<String, Integer>> specialNeeds(List<JAOFleetPlan.ShipPlan> ships) {
+        List<Map<String, Integer>> needs = new ArrayList<>();
+        for (JAOFleetPlan.ShipPlan s : ships) {
+            Map<String, Integer> need = new TreeMap<>();
+            for (Object o : s.used) {
+                if (!blueprint(o)) continue;
+                for (Map.Entry<String, Integer> e : JAOProduction.specialPerUnit(o instanceof JAOFleetPlan.PlanFighter, itemId(o)).entrySet())
+                    need.merge(e.getKey(), e.getValue(), Integer::sum);
+            }
+            needs.add(need);
+        }
+        return needs;
+    }
+
+    /**
+     * 0.5.110: split() where a ship goes to custom production only when the free special items still cover its needs,
+     * and only those ships use them; one they don't cover waits (noItems set). Pure, for checks.
+     */
+    static int[] splitItems(int[] cost, int[] stCost, int budget, int stBudget, boolean custom, List<Map<String, Integer>> needs,
+                            Map<String, Integer> free, boolean[] noItems) {
+        int[] out = new int[cost.length];
+        Map<String, Integer> left = new TreeMap<>(free);
+        int spent = 0, stLeft = Math.max(0, stBudget);
+        for (int i = 0; i < cost.length; i++) {
+            if (stBudget >= 0 && stCost[i] > 0 && stCost[i] <= stLeft && spent + stCost[i] <= budget) {
+                out[i] = SETTLEMENT;
+                stLeft -= stCost[i];
+                spent += stCost[i];
+            } else if (custom && spent + cost[i] <= budget) {
+                Map<String, Integer> need = i < needs.size() ? needs.get(i) : java.util.Collections.emptyMap();
+                boolean ok = true;
+                for (Map.Entry<String, Integer> e : need.entrySet()) if (left.getOrDefault(e.getKey(), 0) < e.getValue()) ok = false;
+                if (ok) {
+                    out[i] = CUSTOM;
+                    spent += cost[i];
+                    for (Map.Entry<String, Integer> e : need.entrySet()) left.merge(e.getKey(), -e.getValue(), Integer::sum);
+                } else {
+                    out[i] = LATER;
+                    noItems[i] = true;
+                }
+            } else {
+                out[i] = LATER;
+            }
+        }
+        return out;
+    }
+
     static boolean[] specialShort(List<JAOFleetPlan.ShipPlan> ships, Map<String, Integer> free) {
         List<Map<String, Integer>> needs = new ArrayList<>();
         for (JAOFleetPlan.ShipPlan s : ships) {
