@@ -1,5 +1,9 @@
 # Patch notes
 
+## 0.5.112 - 2026-12-07
+
+- Order fleet weapons: Counts the same gear Optimize fleet uses. Civilian ships' module gear, and all gear on locked civilian ships, is no longer counted as free for warships.
+
 ## 0.5.111 - 2026-12-07
 
 - Autofit: Fixed weapons and LPCs bought from a market going uncharged when the Optimal fit failed and the game's autofit took over.

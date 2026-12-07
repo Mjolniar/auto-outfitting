@@ -114,7 +114,14 @@ final class JAOFleetPlanner {
             // Reverse Engineered Private Arsenal: a free arsenal (Omega core) gives its stock away (0.5.66)
             JAOCompat.addFreeArsenals(ownW, ownF);
             List<FleetMemberAPI> members = pf.getFleetData().getMembersListCopy();
-            for (FleetMemberAPI m : members) if (m.getVariant() != null) JAOFleetPlan.addMountedWithModules(m.getVariant(), ownW, ownF);
+            // 0.5.112: the same gear Optimize fleet offers: a civilian logistics plan keeps its modules' gear, and a locked or
+            // no_autofit civilian keeps all of its own
+            for (FleetMemberAPI m : members) {
+                if (m.getVariant() == null) continue;
+                boolean civ = JAOSettings.civilianLogistics && m.getHullSpec() != null && JAOOptimizer.civilian(m.getHullSpec());
+                if (civ && (JAOLocks.locked(m) || JAOOptimizer.noAutofit(m))) continue;
+                JAOFleetPlan.addOwnGear(m, m.getVariant(), ownW, ownF);
+            }
             // the game's own production list is still built every month even with AoTD (its CoreScript keeps that), so it
             // counts as incoming either way; with AoTD its weapons and LPCs are also offered for moving into AoTD's order
             for (ItemInProductionAPI item : prod.getCurrent()) {
