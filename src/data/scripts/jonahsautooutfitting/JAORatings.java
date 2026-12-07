@@ -410,10 +410,11 @@ public class JAORatings {
                 DerivedWeaponStatsAPI d = ws.getDerivedStats();
                 Set<AIHints> h = ws.getAIHints();
                 boolean finite = ws.usesAmmo() && ws.getAmmoPerSecond() <= 0f;
-                float hits = finite ? JAOModel.payloadReliability(h.contains(AIHints.BOMB), h.contains(AIHints.DO_NOT_AIM), h.contains(AIHints.GUIDED_POOR), weapon(ws).projSpeed) : 1f;
-                float hit = ws instanceof BeamWeaponSpecAPI ? 0.5f * ((BeamWeaponSpecAPI) ws).getDamagePerSecond() : d.getDamagePerShot();
-                float sub = mirvDamage(ws);
-                if (sub > 0f) hit = sub;
+                JAOModel.W fw = weapon(ws);
+                float hits = finite ? JAOModel.payloadReliability(h.contains(AIHints.BOMB), h.contains(AIHints.DO_NOT_AIM), h.contains(AIHints.GUIDED_POOR), fw.projSpeed) : 1f;
+                // 0.5.109: the hit makeWeapon works out (barrels, rays, MIRV warheads, DEM payload, effect rows); this used
+                // the whole volley of a linked or dual gun
+                float hit = fw.hit > 0f ? fw.hit : ws instanceof BeamWeaponSpecAPI ? 0.5f * ((BeamWeaponSpecAPI) ws).getDamagePerSecond() : d.getDamagePerShot();
                 boolean pd = h.contains(AIHints.PD) || h.contains(AIHints.PD_ALSO) || h.contains(AIHints.PD_ONLY) || h.contains(AIHints.ANTI_FTR);
                 parts.weapon(finite, d.getDamagePerShot(), ws.getMaxAmmo(), cycle, hits, d.getSustainedDps(), d.getEmpPerSecond(), ws.getMaxRange(),
                         hit, dmg(ws.getDamageType() == null ? null : ws.getDamageType().name()), pd);

@@ -324,7 +324,14 @@ class JAOOptimizer {
         }
 
         // 5. apply: hullmods, weapons and wings (OP-checked by the real delegate), then s-mods (no OP), then flux
+        // 0.5.109: a planned s-mod the ship has as an ordinary hullmod comes off first (the plan spent its OP on weapons,
+        // and the game refused the last ones while it was still paid); buildIn puts it back as an s-mod, or as an
+        // ordinary hullmod when no story point can be spent
+        boolean changed = !addMods.isEmpty();
+        for (String m : smods) if (current.getNonBuiltInHullmods().contains(m) && !current.getPermaMods().contains(m)) { current.removeMod(m); changed = true; }
         for (String m : addMods) current.addMod(m);
+        // 0.5.109: the refit screen prices the weapons below with its ship's stats: synced with these hullmods (OP discounts)
+        if (!module && changed) delegate.syncUIWithVariant(current);
         for (JAOSearch.Slot s : slots) {
             if (s.fixed != null || s.pick == null || s.pick.entry == null) continue;
             if (s.bay) {

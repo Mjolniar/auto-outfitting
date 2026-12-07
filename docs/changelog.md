@@ -1,5 +1,11 @@
 # Patch notes
 
+## 0.5.109 - 2026-12-07
+
+- Autofit: Fixed the last weapons being refused on Confirm when the plan builds in a hullmod the ship already had.
+- Autofit: Fixed weapons being refused on Confirm when a new hullmod lowers weapon OP.
+- Wings: Fighter guns with linked barrels, several beam rays or MIRV warheads count each hit, as ship weapons do. Their armor damage was counted too high.
+
 ## 0.5.108 - 2026-12-07
 
 - Optimize fleet: Fixed a locked or unplanned civilian ship's module weapons being taken out of the stock other ships plan from.
