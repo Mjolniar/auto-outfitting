@@ -193,10 +193,7 @@ final class JAOFleetApply {
             }
         }
         // 0.5.105: a civilian logistics plan never fits its modules, so their gear stays theirs (it was offered to the warships too)
-        for (FleetMemberAPI m : planned) {
-            if (JAOSettings.civilianLogistics && JAOOptimizer.civilian(m.getHullSpec())) JAOFleetPlan.addMounted(live(m, false), w, f);
-            else JAOFleetPlan.addMountedWithModules(live(m, false), w, f);
-        }
+        for (FleetMemberAPI m : planned) JAOFleetPlan.addOwnGear(m, live(m, false), w, f);
         // 0.5.81 (user 11/23): one of every weapon (and wing, from Hub II) the Reverse Engineering Hub here hasn't done is set
         // aside for its storage before the plan; locked ships and the refit screen's stock-variant ship keep theirs
         reverseHere = JAOReverse.present() && JAOFleetOptions.reverse() ? JAOReverse.storage(market) : null;
@@ -206,7 +203,7 @@ final class JAOFleetApply {
                 for (FleetMemberAPI m : planned) {
                     boolean keep = JAOLocks.locked(m) || JAOOptimizer.noAutofit(m);
                     if (!keep) try { keep = shown(m) && live(m, false).isStockVariant(); } catch (Throwable ignored) { }
-                    if (keep) JAOFleetPlan.addMountedWithModules(live(m, false), kw, kf);
+                    if (keep) JAOFleetPlan.addOwnGear(m, live(m, false), kw, kf);
                 }
                 CargoAPI re = reverseHere.getCargo();
                 java.util.Set<String> dw = JAOReverse.done(false), df = JAOReverse.done(true);

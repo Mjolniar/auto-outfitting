@@ -631,7 +631,7 @@ final class JAOFleetPlan {
      */
     private void keepOwn(FleetMemberAPI m) {
         Map<String, Integer> w = new java.util.TreeMap<>(), f = new java.util.TreeMap<>();
-        try { addMountedWithModules(variantOf.apply(m), w, f); } catch (Throwable ignored) { return; }
+        try { addOwnGear(m, variantOf.apply(m), w, f); } catch (Throwable ignored) { return; }
         for (Map.Entry<String, Integer> e : w.entrySet()) {
             int n = e.getValue();
             AvailableWeapon last = null;
@@ -870,6 +870,15 @@ final class JAOFleetPlan {
             String id = JAOFleetApply.wingAt(v, i);   // an empty bay reads "" in getWings()
             if (id != null && !JAOCompat.boundWing(id)) f.merge(id, 1, Integer::sum);
         }
+    }
+
+    /**
+     * 0.5.107: a planned ship's gear as Optimize fleet counts it in the stock: a civilian logistics plan never fits its
+     * modules (0.5.105), so their gear is not counted (the stock, keepOwn and the reverse engineering keep list agree).
+     */
+    static void addOwnGear(FleetMemberAPI m, ShipVariantAPI v, Map<String, Integer> w, Map<String, Integer> f) {
+        if (JAOSettings.civilianLogistics && m != null && m.getHullSpec() != null && JAOOptimizer.civilian(m.getHullSpec())) addMounted(v, w, f);
+        else addMountedWithModules(v, w, f);
     }
 
     static void addMountedWithModules(ShipVariantAPI v, Map<String, Integer> w, Map<String, Integer> f) {

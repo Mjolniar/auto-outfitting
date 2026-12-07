@@ -1,5 +1,10 @@
 # Patch notes
 
+## 0.5.108 - 2026-12-07
+
+- Optimize fleet: Fixed a locked or unplanned civilian ship's module weapons being taken out of the stock other ships plan from.
+- Reverse engineering: A kept civilian ship's module weapons no longer hold back spare copies from the Reverse Engineering Storage.
+
 ## 0.5.107 - 2026-12-07
 
 - Range: The Point Defense skill's flat range goes only to weapons with the PD hint, as in the game.
