@@ -3,35 +3,35 @@ package data.scripts.jonahsautooutfitting;
 import com.fs.starfarer.api.Global;
 
 /**
- * 0.5.118: the mod id changed from jonahs_auto_outfitting to auto_outfitting. LunaLib keeps a mod's values in
- * saves/common/LunaSettings/(mod id).json, so the values saved under the old id are copied to the new name once.
- * LunaLib may have written the new file with defaults earlier in the same start, so the copy replaces it; the
- * marker file keeps a later start from copying again. The old file stays where it is.
+ * 0.5.118 and 0.5.119 used another mod id (JAOSettings.ALT_MOD); 0.5.120 went back. LunaLib keeps a mod's values in
+ * saves/common/LunaSettings/(mod id).json, so values saved by those two versions are copied back to this id's file
+ * once. That file may hold older values or the defaults LunaLib wrote earlier in the same start, so the copy
+ * replaces it; the marker file keeps a later start from copying again. The other file stays where it is.
  */
 final class JAOIdCarry {
-    static final String OLD = "LunaSettings/" + JAOSettings.OLD_MOD + ".json", NEW = "LunaSettings/" + JAOSettings.MOD + ".json";
-    static final String DONE = "jao_id_carried.json";
+    static final String ALT = "LunaSettings/" + JAOSettings.ALT_MOD + ".json", OWN = "LunaSettings/" + JAOSettings.MOD + ".json";
+    static final String DONE = "jao_id_back.json";
 
     private JAOIdCarry() { }
 
-    /** Copy only on the first start with the new id, and only when the old file is there with something in it. */
-    static boolean shouldCopy(boolean done, boolean oldExists, String oldText) {
-        return !done && oldExists && oldText != null && oldText.trim().length() > 2;
+    /** Copy only once, and only when the other file is there with something in it. */
+    static boolean shouldCopy(boolean done, boolean altExists, String altText) {
+        return !done && altExists && altText != null && altText.trim().length() > 2;
     }
 
-    /** True when the old values were copied in this start. */
+    /** True when values were copied in this start. */
     static boolean run() {
         try {
             if (Global.getSettings().fileExistsInCommon(DONE)) return false;
-            boolean old = Global.getSettings().fileExistsInCommon(OLD);
-            String text = old ? Global.getSettings().readTextFileFromCommon(OLD) : null;
-            boolean copy = shouldCopy(false, old, text);
-            if (copy) Global.getSettings().writeTextFileToCommon(NEW, text);
-            Global.getSettings().writeTextFileToCommon(DONE, "{\"from\":\"" + JAOSettings.OLD_MOD + "\",\"copied\":" + copy + "}");
-            if (copy) Global.getLogger(JAOIdCarry.class).info("Auto Outfitting: LunaLib settings copied from " + JAOSettings.OLD_MOD + " to " + JAOSettings.MOD);
+            boolean alt = Global.getSettings().fileExistsInCommon(ALT);
+            String text = alt ? Global.getSettings().readTextFileFromCommon(ALT) : null;
+            boolean copy = shouldCopy(false, alt, text);
+            if (copy) Global.getSettings().writeTextFileToCommon(OWN, text);
+            Global.getSettings().writeTextFileToCommon(DONE, "{\"from\":\"" + JAOSettings.ALT_MOD + "\",\"copied\":" + copy + "}");
+            if (copy) Global.getLogger(JAOIdCarry.class).info("Auto Outfitting: LunaLib settings copied from " + JAOSettings.ALT_MOD + " to " + JAOSettings.MOD);
             return copy;
         } catch (Throwable t) {
-            Global.getLogger(JAOIdCarry.class).warn("Auto Outfitting: couldn't copy the LunaLib settings saved under " + JAOSettings.OLD_MOD, t);
+            Global.getLogger(JAOIdCarry.class).warn("Auto Outfitting: couldn't copy the LunaLib settings saved under " + JAOSettings.ALT_MOD, t);
             return false;
         }
     }

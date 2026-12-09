@@ -9,13 +9,17 @@ import com.fs.starfarer.api.Global;
  * Optimal goals are purged on load and before every save, so a save never depends on this mod.
  */
 public class JAOModPlugin extends BaseModPlugin {
+    /** Two enabled copies of the mod each make a plugin from this class. Only the first one does the work. */
+    private static JAOModPlugin first;
+    private boolean mine() { if (first == null) first = this; return first == this; }
+
     @Override
     public void onApplicationLoad() {
-        // 0.5.118: a mod manager can keep the copy with the old mod id next to this one; both hold the same classes
-        if (Global.getSettings().getModManager().isModEnabled(JAOSettings.OLD_MOD))
-            throw new RuntimeException("Auto Outfitting is enabled twice. Its mod id changed from " + JAOSettings.OLD_MOD + " to " + JAOSettings.MOD
-                    + ": untick or delete the older copy, then start the game again.");
-        // 0.5.118: the values saved under the old mod id, before anything reads the new ones
+        if (!mine()) {
+            Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: two copies of the mod are enabled; the game runs it from one of them");
+            return;
+        }
+        // 0.5.120: values saved under the id 0.5.118 and 0.5.119 used, before anything reads the settings
         boolean carried = JAOIdCarry.run();
         try { if (carried && JAOSettings.luna()) JAOLuna.reread(); }
         catch (Throwable t) { Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: LunaLib did not reread the copied settings", t); }
@@ -29,6 +33,7 @@ public class JAOModPlugin extends BaseModPlugin {
 
     @Override
     public void onGameLoad(boolean newGame) {
+        if (!mine()) return;
         JAOOptimizer.memoClear();
         if (!JAOSettings.load()) {
             Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: LunaLib settings not loaded; using " + JAOSettings.FILE);
@@ -50,17 +55,18 @@ public class JAOModPlugin extends BaseModPlugin {
      * so neither mod needs the other's classes. Written on load and whenever the settings change.
      */
     static void publishStatus() {
-        // both ids: a reader may look under the id the mod had before 0.5.118
+        // both ids: a reader may look under the id 0.5.118 and 0.5.119 used
         try {
             String line = "on: " + JAOSettings.summary();
             Global.getSector().getMemoryWithoutUpdate().set("$jonahs_status_" + JAOSettings.MOD, line);
-            Global.getSector().getMemoryWithoutUpdate().set("$jonahs_status_" + JAOSettings.OLD_MOD, line);
+            Global.getSector().getMemoryWithoutUpdate().set("$jonahs_status_" + JAOSettings.ALT_MOD, line);
         }
         catch (Throwable ignored) { }   // no sector yet (title screen); the next game load writes it
     }
 
     @Override
     public void beforeGameSave() {
+        if (!mine()) return;
         JAOGoals.removeAll();
         JAOFleetApply.purgeBlankLpcs();
         JAOCompat.purgeLpcs();

@@ -12,7 +12,7 @@ import com.fs.starfarer.api.plugins.AutofitPlugin;
  */
 public class JAOCampaignPlugin extends BaseCampaignPlugin {
     @Override
-    /** A plugin id, kept as it was when the mod id changed (0.5.118). */
+    /** A plugin id; it never changed. */
     public String getId() { return "jonahs_auto_outfitting"; }
 
     @Override

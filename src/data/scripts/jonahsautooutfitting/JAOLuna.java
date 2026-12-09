@@ -12,7 +12,7 @@ public class JAOLuna implements LunaSettingsListener {
             lunalib.lunaRefit.LunaRefitManager.addRefitButton(new JAORefitButton());
     }
 
-    /** 0.5.118: LunaLib reads this mod's file again (after the values saved under the old mod id were copied). */
+    /** LunaLib reads this mod's file again (after JAOIdCarry copied values into it). */
     static void reread() { LunaSettings.SettingsCreator.refresh(JAOSettings.MOD); }
 
     static Boolean bool(String id) { return LunaSettings.getBoolean(JAOSettings.MOD, id); }
