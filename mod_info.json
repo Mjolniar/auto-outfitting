@@ -1,8 +1,8 @@
 {
-  "id": "jonahs_auto_outfitting",
+  "id": "auto_outfitting",
   "name": "Auto Outfitting",
   "author": "Mjolniar",
-  "version": "0.5.120",
+  "version": "0.5.121",
   "description": "Optimal autofit goal on the refit screen: builds the strongest loadout from the weapons, fighters and hullmods you own. Build styles: Balanced, Anti-shield, Anti-armor, Hull killer.",
   "gameVersion": "0.98.5a-RC10",
   "utility": true,

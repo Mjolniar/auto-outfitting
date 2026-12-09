@@ -19,7 +19,7 @@ public class JAOModPlugin extends BaseModPlugin {
             Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: two copies of the mod are enabled; the game runs it from one of them");
             return;
         }
-        // 0.5.120: values saved under the id 0.5.118 and 0.5.119 used, before anything reads the settings
+        // values saved under the other mod id (JAOIdCarry), before anything reads the settings
         boolean carried = JAOIdCarry.run();
         try { if (carried && JAOSettings.luna()) JAOLuna.reread(); }
         catch (Throwable t) { Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: LunaLib did not reread the copied settings", t); }
@@ -55,7 +55,7 @@ public class JAOModPlugin extends BaseModPlugin {
      * so neither mod needs the other's classes. Written on load and whenever the settings change.
      */
     static void publishStatus() {
-        // both ids: a reader may look under the id 0.5.118 and 0.5.119 used
+        // both ids: a reader may look under either
         try {
             String line = "on: " + JAOSettings.summary();
             Global.getSector().getMemoryWithoutUpdate().set("$jonahs_status_" + JAOSettings.MOD, line);

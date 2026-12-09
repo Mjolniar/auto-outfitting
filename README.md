@@ -13,7 +13,7 @@
 
 ## Install
 
-Download the zip from the [latest release](https://github.com/Mjolniar/auto-outfitting/releases/latest), extract it into `Starsector/mods/` (over the old folder to update) and turn it on in the launcher. LunaLib is optional. It runs on Starsector 0.98a and 0.98.5a, and you can add it to a save or take it out at any time.
+Download the zip from the [latest release](https://github.com/Mjolniar/auto-outfitting/releases/latest) and extract it into `Starsector/mods/`. LunaLib is optional. It runs on Starsector 0.98a and 0.98.5a, and you can add it to a save or take it out at any time.
 
 ## License
 

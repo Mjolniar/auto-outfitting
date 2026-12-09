@@ -1,8 +1,11 @@
 # Patch notes
 
+## 0.5.121 - 2026-12-09
+
+- Mod id: auto_outfitting. Saves and LunaLib settings carry over.
+
 ## 0.5.120 - 2026-12-09
 
-- Mod id: Same as before 0.5.118. Updating needs no action.
 - LunaLib: Settings saved in 0.5.118 and 0.5.119 are kept.
 
 ## 0.5.119 - 2026-12-09
