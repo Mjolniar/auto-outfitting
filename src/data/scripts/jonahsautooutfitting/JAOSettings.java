@@ -23,6 +23,15 @@ public class JAOSettings {
     /** S-mod weighting by ship size (0.5.57): the minimum gain x 20 / deployment points (0.5x to 4x), and caps for small hulls. */
     public static boolean smodBySize = true;
     public static int smodMaxFrigate = 1, smodMaxDestroyer = 2;
+    /**
+     * Extra System Reloaded upgrade levels (0.5.114, JAOUpgrades): ship order (0 flagship then biggest, 1 biggest, 2 smallest,
+     * 3 flagship only, 4 best gain per credit), level caps (0 = ESR's maximum; per size 0 = the general cap), levels per
+     * ship per Optimize fleet (0 = no limit), the score gain a level must add per 10,000 credits, the upgrades to buy in
+     * order (empty: by gain) and the ones never bought.
+     */
+    public static int esrOrder, esrMaxLevel, esrMaxFrigate, esrMaxDestroyer, esrMaxCruiser, esrMaxCapital, esrPerShip;
+    public static float esrMinGain = 0.005f;
+    public static String[] esrPick = new String[0], esrSkip = new String[0];
     /** Optimize fleet's "Change s-mods with credits" (0.5.57): gain one s-mod change must add (scaled by ship size). */
     public static float smodChangeMinGain = 0.1f;
     /** AI Tweaks' Custom AI on every cruiser and capital (0.5.64, user 11/17). */
@@ -98,6 +107,18 @@ public class JAOSettings {
         smodMaxFrigate = clamp(integer("jao_smodMaxFrigate", 1), 0, 3);
         smodMaxDestroyer = clamp(integer("jao_smodMaxDestroyer", 2), 0, 3);
         smodChangeMinGain = clamp(dbl("jao_smodChangeMinGain", 0.1f), 0.02f, 0.5f);
+        String eo = string("jao_esrOrder", "Flagship then biggest").toLowerCase();
+        esrOrder = eo.startsWith("biggest") ? JAOUpgrades.BIGGEST : eo.startsWith("smallest") ? JAOUpgrades.SMALLEST
+                : eo.startsWith("flagship only") ? JAOUpgrades.FLAGSHIP_ONLY : eo.startsWith("best") ? JAOUpgrades.BEST_GAIN : JAOUpgrades.FLAGSHIP_THEN_BIGGEST;
+        esrMaxLevel = clamp(integer("jao_esrMaxLevel", 0), 0, 30);
+        esrMaxFrigate = clamp(integer("jao_esrMaxFrigate", 0), 0, 30);
+        esrMaxDestroyer = clamp(integer("jao_esrMaxDestroyer", 0), 0, 30);
+        esrMaxCruiser = clamp(integer("jao_esrMaxCruiser", 0), 0, 30);
+        esrMaxCapital = clamp(integer("jao_esrMaxCapital", 0), 0, 30);
+        esrPerShip = clamp(integer("jao_esrPerShip", 0), 0, 100);
+        esrMinGain = clamp(dbl("jao_esrMinGain", 0.005f), 0f, 0.1f);
+        esrPick = ids(string("jao_esrPick", ""));
+        esrSkip = ids(string("jao_esrSkip", ""));
         customAi = bool("jao_customAi", true);
         debug = bool("jao_debug", false);
         refundSmods = bool("jao_debugRefundSmods", false);
@@ -124,6 +145,15 @@ public class JAOSettings {
         return file.optString(id, def).trim();
     }
 
+    /** A comma-separated id list, trimmed and lower-cased, empty for an empty string. */
+    static String[] ids(String s) {
+        if (s == null || s.trim().isEmpty()) return new String[0];
+        String[] parts = s.trim().toLowerCase().split("\\s*,\\s*");
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String p : parts) if (!p.isEmpty()) out.add(p);
+        return out.toArray(new String[0]);
+    }
+
     static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
     static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
 
@@ -136,6 +166,8 @@ public class JAOSettings {
                 + (smodBySize ? ", gain by ship size" : "") + ", at most " + smodMaxFrigate + " on frigates, " + smodMaxDestroyer + " on destroyers, change gain " + smodChangeMinGain
                 + ")"
                 + (customAi ? ", Custom AI on capitals" : "")
+                + ", ESR levels: order " + esrOrder + ", cap " + esrMaxLevel + " (" + esrMaxFrigate + "/" + esrMaxDestroyer + "/" + esrMaxCruiser + "/" + esrMaxCapital + "), per ship " + esrPerShip
+                + ", min gain " + esrMinGain + (esrPick.length > 0 ? ", pick " + java.util.Arrays.toString(esrPick) : "") + (esrSkip.length > 0 ? ", skip " + java.util.Arrays.toString(esrSkip) : "")
                 + (debug ? ", debug log" : "");
     }
 }

@@ -1,5 +1,14 @@
 # Patch notes
 
+## 0.5.114 - 2026-12-09
+
+- Extra System Reloaded: Optimize fleet buys upgrade levels. "Buy upgrade levels" in the panel, off by default, works at a friendly market with a spaceport. What the credit limit has left after shop items, s-mod changes and d-mod repairs goes to levels at ESR's prices for that market.
+- Extra System Reloaded: Ship order setting: Flagship then biggest (default), Biggest first, Smallest first, Flagship only, or Best gain per credit across the fleet. One box per ship type in the panel; civilian ships off by default.
+- Extra System Reloaded: On each ship the level that adds the most to its build score per credit goes first, and it has to add Minimum gain per upgrade level (0.5% per 10,000 credits by default). The fits count the planned levels.
+- Extra System Reloaded: Settings: Highest level to buy (0 = ESR's maximum), one cap per hull size, Most levels per ship per Optimize fleet, Upgrades to buy in order (a fixed list, the only way to get the fleet upgrades), Never buy these upgrades.
+- Extra System Reloaded: "Pay with materials too" uses ESR's materials price (commodities from cargo and storage plus credits). "Overclock with story points" buys levels past ESR's maximum for a story point each, above the reserve. Both off by default.
+- Extra System Reloaded: The panel lists every ship's planned levels before Apply. At Apply each level is checked again against the ship's level, the bill and the story points.
+
 ## 0.5.113 - 2026-12-07
 
 - Autofit: A weapon or LPC the game refuses on Confirm is no longer charged.

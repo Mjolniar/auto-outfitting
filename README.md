@@ -4,7 +4,7 @@
 > AI coding agents wrote this mod, its docs and its checks. If you hit a bug, post it in the [issues](https://github.com/Mjolniar/auto-outfitting/issues) with your `starsector.log` and modlist.
 
 - Optimal: It adds an Optimal option to the refit screen's autofit list, and it fits weapons, fighters, hullmods, vents and capacitors from your cargo, storage and the market if you want.
-- Optimize fleet: It fits your whole fleet at once, and you pick its settings before it changes anything.
+- Optimize fleet: It fits your whole fleet at once, and you pick its settings before it changes anything. With Extra System Reloaded it can place augments and buy upgrade levels at the bay too.
 - Order fleet weapons: It orders the weapons and LPCs the plan is missing through custom production.
 - Fleet analysis: It shows where your fleet is weak and doesn't change anything.
 - Lock this ship: A locked ship is left out of Optimize fleet and fleet orders.

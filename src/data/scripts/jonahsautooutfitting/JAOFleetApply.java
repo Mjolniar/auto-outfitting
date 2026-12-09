@@ -86,6 +86,13 @@ final class JAOFleetApply {
     final JAOAugments augments;
     /** ESR is installed and "Place augments" is ticked, but there is no Extra Systems bay here. */
     final boolean augmentsAway;
+    /**
+     * ESR upgrade levels (0.5.114): "Buy upgrade levels" is ticked, ESR's upgrade calls work and the bay is here (upgradesOn);
+     * the planner is made once the fleet plan and the repairs are done (what the credit limit has left). upgradesAway: the
+     * box is ticked but there is no bay here.
+     */
+    final boolean upgradesOn, upgradesAway;
+    JAOUpgrades upgrades;
     /** Sector persistent data key of the "Place officers" box (per save; off by default). */
     static final String PLACE_OFFICERS = "jao_placeOfficers";
 
@@ -248,7 +255,10 @@ final class JAOFleetApply {
         java.util.Set<String> picks = JAOFleetOptions.repairPicks();
         for (FleetMemberAPI m : planned) if (JAODmods.picked(picks, m.getId(), live(m, false))) picked = true;
         repairOn = JAOFleetOptions.repair() || picked;
-        creditLimit = buying || (changeOn && changeHere) || repairOn ? (float) Math.floor(credits * JAOFleetOptions.budget()) : 0f;
+        boolean upWant = JAOEsr.present() && JAOUpgrades.buy() && JAOEsr.upgrades();
+        upgradesOn = upWant && JAOAugments.bayHere(market);
+        upgradesAway = upWant && !upgradesOn;
+        creditLimit = buying || (changeOn && changeHere) || repairOn || upgradesOn ? (float) Math.floor(credits * JAOFleetOptions.budget()) : 0f;
         fieldRefit = fieldRefit(refit, market);
         fleet = new JAOFleetPlan(planned, weapons, fighters, true, smods, market, mode);
         fleet.buying = buying;
@@ -282,8 +292,12 @@ final class JAOFleetApply {
     /** The progress line: officer placement first, then the plan. */
     String progress() {
         if (officers != null && !officers.done) return officers.progress();
+        if (upgrades != null && !upgrades.done) return upgrades.progress();
         return augments != null && !augments.done ? augments.progress() : fleet.progress();
     }
+
+    /** Upgrade levels the plan buys (0 without it). */
+    int upgradeLevels() { return upgrades == null ? 0 : upgrades.levels(); }
 
     /** Officers the placement moves (0 without it). */
     int officerMoves() { return officers == null ? 0 : officers.moves.size(); }
@@ -321,6 +335,28 @@ final class JAOFleetApply {
         }
         if (!fleet.done && !fleet.step(budgetMs)) return false;
         if (!summarized) summarize();
+        // 0.5.114: ESR upgrade levels last, from what the credit limit has left after shop items, s-mod changes and repairs
+        if (upgradesOn && upgrades == null) {
+            try {
+                double left = fleet.creditsLeft == Double.MAX_VALUE ? creditLimit : Math.min(creditLimit, fleet.creditsLeft);
+                upgrades = new JAOUpgrades(fleet, cargo, storage, market, left - repairCredits, fleet.storyPoints);
+            } catch (Throwable t) {
+                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: upgrade level planning couldn't start", t);
+                return true;
+            }
+        }
+        if (upgrades != null && !upgrades.done) {
+            try {
+                if (!upgrades.step(budgetMs)) return false;
+            } catch (Throwable t) {
+                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: upgrade level planning failed; no levels are bought", t);
+                upgrades.done = true;
+                upgrades.buys.clear();
+                upgrades.lines.clear();
+                upgrades.target.clear();
+                fleet.upgradePlan.clear();
+            }
+        }
         return true;
     }
 
@@ -737,6 +773,16 @@ final class JAOFleetApply {
                 Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't remove the d-mods on " + r.ship.name, t);
             }
         }
+        // 2d. ESR upgrade levels (0.5.114), after the repairs, from the credits left in cargo
+        int levelsBought = 0;
+        float levelsSpent = 0f;
+        if (upgrades != null) {
+            try {
+                float[] r = upgrades.apply();
+                levelsBought = Math.round(r[0]);
+                levelsSpent = r[1];
+            } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't buy the upgrade levels", t); }
+        }
         // 3. what came off and wasn't used again goes to storage
         int stored = 0;
         if (storage != null) {
@@ -777,6 +823,9 @@ final class JAOFleetApply {
         if (augments != null) {
             try { augments.resync(); } catch (Throwable ignored) { }
         }
+        if (upgrades != null) {
+            try { upgrades.resync(); } catch (Throwable ignored) { }
+        }
         purgeBlankLpcs();
         JAOCompat.purgeLpcs();
         // hullmods that need an item (the refit screen's own bookkeeping, as when it saves a ship): take what new ones
@@ -793,6 +842,7 @@ final class JAOFleetApply {
                 + (changedSmods > 0 ? ", changed " + changedSmods + " s-mod" + (changedSmods > 1 ? "s" : "") + " for " + Misc.getDGSCredits(changeSpent) : "")
                 + (moved > 0 ? ", moved " + moved + " officer" + (moved > 1 ? "s" : "") : "")
                 + (augmentsPlaced > 0 ? ", installed " + augmentsPlaced + " augment" + (augmentsPlaced > 1 ? "s" : "") : "")
+                + (levelsBought > 0 ? ", bought " + levelsBought + " upgrade level" + (levelsBought > 1 ? "s" : "") + " for " + Misc.getDGSCredits(levelsSpent) : "")
                 + (repaired > 0 ? ", removed the d-mods on " + repaired + " ship" + (repaired > 1 ? "s" : "") + " (" + (partsUsed > 0 ? partsUsed + " Domain-grade Parts" : "")
                         + (partsUsed > 0 && repairSpent > 0 ? ", " : "") + (repairSpent > 0 ? Misc.getDGSCredits(repairSpent) : "") + ")" : "")
                 + (strippedStored > 0 ? ", stripped " + strippedStored + " stored ship" + (strippedStored > 1 ? "s" : "") : "")

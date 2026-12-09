@@ -47,6 +47,20 @@ final class JAOEsr {
     private static MethodHandle shipGet, shipGetOrCreate, getAugments, addAugment, removeAugment, fixQuality, byId, augId,
             canInstallOn, slots, removalDestroys, sync;
 
+    // ------------------------------------------------------------------ upgrade levels (0.5.114)
+
+    /** ESR's hullmod id (ExtraSystemsHullmod.ID): the modifier source its level effects use on a ship's stats. */
+    static final String HULLMOD = "esro_extra_systems";
+    /** ESR 1.0.0's upgrade ids, combat ones first (Upgrade.Category COMBAT), then the fleet ones. */
+    static final String[] UPGRADE_IDS = {"durability", "weapons", "targeting", "magazines", "flux_grid", "defenses", "engines", "systems", "hangars",
+            "logistics", "holds", "sensors", "conditioning"};
+    private static boolean upTried, upOk;
+    private static MethodHandle upById, upName, upCategory, upCostWeight, upMaterials, upAppliesTo, upApply, dataGetLevel, dataSetLevel,
+            dataGetPaid, dataSetPaid, dataAddInvested, dataGetQuality, dataStartingQuality, setMaxLevel, setOverclockLevels, setStrength, setCostMult,
+            priceLevelCost, priceDiscounted, priceRound, pricePower, yardAt, yardDiscount, payBill, payCanAfford, payPay, billCreditsH, billGoodsH,
+            receiptValue;
+    private static Object methodCredits, methodMaterials;
+
     private JAOEsr() { }
 
     /** ESR is enabled and its calls are reachable. */
@@ -178,6 +192,188 @@ final class JAOEsr {
 
     static String name(String id) {
         try { return Global.getSettings().getSpecialItemSpec(id).getName(); } catch (Throwable t) { return id; }
+    }
+
+    // ------------------------------------------------------------------ upgrade levels
+
+    /** ESR's upgrade-level calls are reachable (Upgrade, ShipData levels, Pricing, Payment, Shipyard). */
+    static boolean upgrades() {
+        if (upTried) return upOk;
+        upTried = true;
+        if (!present()) return upOk = false;
+        try {
+            ClassLoader cl = Global.getSettings().getScriptClassLoader();
+            Class<?> up = Class.forName("esroddisz.upgrades.Upgrade", true, cl);
+            Class<?> cat = Class.forName("esroddisz.upgrades.Upgrade$Category", true, cl);
+            Class<?> data = Class.forName("esroddisz.ShipData", true, cl);
+            Class<?> settings = Class.forName("esroddisz.Settings", true, cl);
+            Class<?> pricing = Class.forName("esroddisz.Pricing", true, cl);
+            Class<?> yard = Class.forName("esroddisz.campaign.Shipyard", true, cl);
+            Class<?> pay = Class.forName("esroddisz.campaign.Payment", true, cl);
+            Class<?> method = Class.forName("esroddisz.campaign.Payment$Method", true, cl);
+            Class<?> bill = Class.forName("esroddisz.campaign.Payment$Bill", true, cl);
+            Class<?> receipt = Class.forName("esroddisz.campaign.Payment$Receipt", true, cl);
+            MethodHandles.Lookup l = MethodHandles.publicLookup();
+            upById = l.findStatic(up, "byId", MethodType.methodType(up, String.class));
+            upName = l.findVirtual(up, "getName", MethodType.methodType(String.class));
+            upCategory = l.findVirtual(up, "getCategory", MethodType.methodType(cat));
+            upCostWeight = l.findVirtual(up, "getCostWeight", MethodType.methodType(float.class));
+            upMaterials = l.findVirtual(up, "getMaterials", MethodType.methodType(java.util.Map.class));
+            upAppliesTo = l.findVirtual(up, "appliesTo", MethodType.methodType(boolean.class, ShipHullSpecAPI.class, MutableShipStatsAPI.class));
+            upApply = l.findVirtual(up, "apply", MethodType.methodType(void.class, MutableShipStatsAPI.class, ShipAPI.HullSize.class, float.class, String.class));
+            dataGetLevel = l.findVirtual(data, "getLevel", MethodType.methodType(int.class, up));
+            dataSetLevel = l.findVirtual(data, "setLevel", MethodType.methodType(void.class, up, int.class));
+            dataGetPaid = l.findVirtual(data, "getPaid", MethodType.methodType(float.class, up));
+            dataSetPaid = l.findVirtual(data, "setPaid", MethodType.methodType(void.class, up, float.class));
+            dataAddInvested = l.findVirtual(data, "addInvested", MethodType.methodType(void.class, float.class));
+            dataGetQuality = l.findVirtual(data, "getQuality", MethodType.methodType(float.class));
+            dataStartingQuality = l.findStatic(data, "startingQuality", MethodType.methodType(float.class, String.class));
+            setMaxLevel = l.findStatic(settings, "maxLevel", MethodType.methodType(int.class));
+            setOverclockLevels = l.findStatic(settings, "overclockLevels", MethodType.methodType(int.class));
+            setStrength = l.findStatic(settings, "strength", MethodType.methodType(float.class));
+            setCostMult = l.findStatic(settings, "costMult", MethodType.methodType(float.class));
+            priceLevelCost = l.findStatic(pricing, "levelCost", MethodType.methodType(float.class, float.class, float.class, int.class, int.class, float.class));
+            priceDiscounted = l.findStatic(pricing, "discounted", MethodType.methodType(float.class, float.class, float.class));
+            priceRound = l.findStatic(pricing, "round", MethodType.methodType(int.class, float.class));
+            pricePower = l.findStatic(pricing, "power", MethodType.methodType(float.class, int.class, int.class, float.class, float.class));
+            yardAt = l.findStatic(yard, "at", MethodType.methodType(yard, com.fs.starfarer.api.campaign.econ.MarketAPI.class));
+            yardDiscount = l.findVirtual(yard, "getDiscount", MethodType.methodType(float.class));
+            payBill = l.findStatic(pay, "bill", MethodType.methodType(bill, method, int.class, java.util.Map.class, boolean.class));
+            payCanAfford = l.findStatic(pay, "canAfford", MethodType.methodType(boolean.class, bill, CargoAPI.class, CargoAPI.class));
+            payPay = l.findStatic(pay, "pay", MethodType.methodType(receipt, bill, CargoAPI.class, CargoAPI.class));
+            billCreditsH = l.findVirtual(bill, "getCredits", MethodType.methodType(int.class));
+            billGoodsH = l.findVirtual(bill, "getCommodities", MethodType.methodType(java.util.Map.class));
+            receiptValue = l.findVirtual(receipt, "getValue", MethodType.methodType(float.class));
+            for (Object m : method.getEnumConstants()) {
+                String n = ((Enum<?>) m).name();
+                if ("CREDITS".equals(n)) methodCredits = m;
+                if ("MATERIALS".equals(n)) methodMaterials = m;
+            }
+            if (methodCredits == null || methodMaterials == null) throw new IllegalStateException("Payment.Method has no CREDITS or MATERIALS");
+            for (String id : UPGRADE_IDS) if (upById.invoke(id) == null) throw new IllegalStateException("no upgrade " + id);
+            upOk = true;
+            Global.getLogger(JAOEsr.class).info("Auto Outfitting: Extra System Reloaded upgrade levels are reachable; Optimize fleet can buy them");
+        } catch (Throwable t) {
+            upOk = false;
+            Global.getLogger(JAOEsr.class).warn("Auto Outfitting: Extra System Reloaded's upgrade calls aren't reachable; upgrade levels are left alone", t);
+        }
+        return upOk;
+    }
+
+    static String upgradeName(String id) {
+        try { Object u = upById.invoke(id); return u == null ? id : (String) upName.invoke(u); } catch (Throwable t) { return id; }
+    }
+
+    /** A combat upgrade (ESR's COMBAT category); the fleet ones (logistics, holds, sensors, conditioning) add nothing to a build score. */
+    static boolean combatUpgrade(String id) {
+        try { Object u = upById.invoke(id); return u != null && "COMBAT".equals(((Enum<?>) upCategory.invoke(u)).name()); } catch (Throwable t) { return false; }
+    }
+
+    /** ESR's own rule for the ship (shields or phase for Defenses, a system for Systems, bays for Hangars, and so on). */
+    static boolean upgradeApplies(FleetMemberAPI m, String id) {
+        try { Object u = upById.invoke(id); return u != null && (boolean) upAppliesTo.invoke(u, m.getHullSpec(), m.getStats()); } catch (Throwable t) { return false; }
+    }
+
+    /** The ship's level in this upgrade now (0 without ESR data). */
+    static int level(FleetMemberAPI m, String id) {
+        try {
+            Object d = shipGet.invoke(m);
+            Object u = upById.invoke(id);
+            return d == null || u == null ? 0 : (int) dataGetLevel.invoke(d, u);
+        } catch (Throwable t) { return 0; }
+    }
+
+    static int maxLevel() { try { return (int) setMaxLevel.invoke(); } catch (Throwable t) { return 10; } }
+    static int overclockLevels() { try { return (int) setOverclockLevels.invoke(); } catch (Throwable t) { return 0; } }
+
+    /** The ship's hull quality (ESR's multiplier on every upgrade); the roll it would get, when ESR has no record yet. */
+    static float quality(FleetMemberAPI m) {
+        try {
+            Object d = shipGet.invoke(m);
+            if (d != null) return (float) dataGetQuality.invoke(d);
+            return (float) dataStartingQuality.invoke(m.getId());
+        } catch (Throwable t) { return 1f; }
+    }
+
+    /** Credits for buying level newLevel of this upgrade on the ship at this market (ESR's WorkshopDialog.upgradePrice). */
+    static int price(FleetMemberAPI m, String id, int newLevel, com.fs.starfarer.api.campaign.econ.MarketAPI market) {
+        try {
+            Object u = upById.invoke(id);
+            float cost = (float) priceLevelCost.invoke(m.getHullSpec().getBaseValue(), (float) upCostWeight.invoke(u), newLevel, (int) setMaxLevel.invoke(), (float) setCostMult.invoke());
+            float discount = 0f;
+            try { Object y = yardAt.invoke(market); if (y != null) discount = (float) yardDiscount.invoke(y); } catch (Throwable ignored) { }
+            return (int) priceRound.invoke((float) priceDiscounted.invoke(cost, discount));
+        } catch (Throwable t) { return Integer.MAX_VALUE; }
+    }
+
+    /** ESR's bill for one level at this price: credits only, or ESR's materials method (part of it in commodities). Null when it can't be made. */
+    static Object bill(String id, int price, boolean materials) {
+        try {
+            Object u = upById.invoke(id);
+            return payBill.invoke(materials ? methodMaterials : methodCredits, price, (java.util.Map<?, ?>) upMaterials.invoke(u), false);
+        } catch (Throwable t) { return null; }
+    }
+
+    static int billCredits(Object bill) { try { return (int) billCreditsH.invoke(bill); } catch (Throwable t) { return Integer.MAX_VALUE; } }
+
+    @SuppressWarnings("unchecked")
+    static java.util.Map<String, Integer> billGoods(Object bill) {
+        try {
+            java.util.Map<String, Integer> g = (java.util.Map<String, Integer>) billGoodsH.invoke(bill);
+            return g == null ? Collections.emptyMap() : g;
+        } catch (Throwable t) { return Collections.emptyMap(); }
+    }
+
+    static boolean canPay(Object bill, CargoAPI cargo, CargoAPI storage) {
+        try { return (boolean) payCanAfford.invoke(bill, cargo, storage); } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * Buys one level the way ESR's bay does: pays the bill (credits, and commodities from cargo then storage with the
+     * materials method), then records the level, what was paid and the investment, and syncs ESR's hullmod. Returns the
+     * bill's value, or -1 when nothing was paid (the level is unchanged then).
+     */
+    static float buyLevel(FleetMemberAPI m, String id, Object bill, CargoAPI cargo, CargoAPI storage) {
+        try {
+            Object u = upById.invoke(id);
+            if (u == null || bill == null) return -1f;
+            Object d = shipGetOrCreate.invoke(m);
+            fixQuality.invoke(d);
+            int level = (int) dataGetLevel.invoke(d, u);
+            Object receipt = payPay.invoke(bill, cargo, storage);
+            if (receipt == null) return -1f;
+            float value = (float) receiptValue.invoke(receipt);
+            dataSetLevel.invoke(d, u, level + 1);
+            dataSetPaid.invoke(d, u, (float) dataGetPaid.invoke(d, u) + value);
+            dataAddInvested.invoke(d, value);
+            try { sync.invoke(m); m.updateStats(); } catch (Throwable t) {
+                Global.getLogger(JAOEsr.class).warn("Auto Outfitting: " + m.getShipName() + " took " + id + " level " + (level + 1) + " but its refresh failed; ESR syncs it again", t);
+            }
+            return value;
+        } catch (Throwable t) {
+            Global.getLogger(JAOEsr.class).error("Auto Outfitting: couldn't buy " + id + " on " + m.getShipName(), t);
+            return -1f;
+        }
+    }
+
+    /**
+     * The test ship at these upgrade levels (id -> level): ESR's hullmod has already applied the ship's own levels under
+     * its modifier id, so applying each planned level under the same id replaces them (MutableStat keeps one entry per
+     * source). Only levels above the ship's own are passed in.
+     */
+    static void applyLevels(MutableShipStatsAPI st, ShipAPI.HullSize size, FleetMemberAPI m, java.util.Map<String, Integer> levels) {
+        if (levels == null || levels.isEmpty() || !upgrades()) return;
+        try {
+            int max = (int) setMaxLevel.invoke();
+            float q = quality(m), strength = (float) setStrength.invoke();
+            for (java.util.Map.Entry<String, Integer> e : levels.entrySet()) {
+                Object u = upById.invoke(e.getKey());
+                if (u == null || e.getValue() <= 0) continue;
+                upApply.invoke(u, st, size, (float) pricePower.invoke(e.getValue(), max, q, strength), HULLMOD);
+            }
+        } catch (Throwable t) {
+            Global.getLogger(JAOEsr.class).warn("Auto Outfitting: couldn't model upgrade levels on " + (m == null ? "a ship" : m.getShipName()), t);
+        }
     }
 
     // ------------------------------------------------------------------ the model
