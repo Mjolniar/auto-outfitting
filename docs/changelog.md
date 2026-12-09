@@ -1,5 +1,10 @@
 # Patch notes
 
+## 0.5.117 - 2026-12-09
+
+- Compatibility: Set the game version to 0.98.5a-RC10. Starsector 0.98a and 0.98.5a up to RC10 are supported.
+- D-mod repairs: Fixed a repair paid with parts not being counted on Starsector 0.98a.
+
 ## 0.5.116 - 2026-12-09
 
 - Optimize fleet: Fixed the credit limit line leaving upgrade levels out of what the plan spends.

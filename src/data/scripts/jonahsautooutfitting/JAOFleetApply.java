@@ -758,7 +758,8 @@ final class JAOFleetApply {
                     JAODmods.takeParts(cargo, storage != null ? market : null, need);
                     JAODmods.repair(v, d);
                     if (!onScreen) m.setVariant(v, false, true);
-                    com.fs.starfarer.api.campaign.listeners.ListenerUtil.reportDModsRepaired(m, v, need);
+                    // 0.98a has no reportDModsRepaired: the repair still counts there
+                    try { com.fs.starfarer.api.campaign.listeners.ListenerUtil.reportDModsRepaired(m, v, need); } catch (Throwable old) { }
                     partsUsed += need;
                 } else {
                     int cost = JAODmods.restoreCost(v.getHullSpec(), d.size());
