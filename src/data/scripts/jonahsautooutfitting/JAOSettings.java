@@ -6,10 +6,11 @@ import org.json.JSONObject;
 
 /**
  * The options. From LunaLib's settings menu when LunaLib is enabled, otherwise from
- * data/config/jonahs_auto_outfitting.json. Values missing from both fall back to the defaults written here.
+ * data/config/auto_outfitting.json. Values missing from both fall back to the defaults written here.
  */
 public class JAOSettings {
-    public static final String MOD = "jonahs_auto_outfitting", LUNA = "lunalib", FILE = "data/config/jonahs_auto_outfitting.json";
+    /** 0.5.118: the mod id was jonahs_auto_outfitting (OLD_MOD) before. Packages, class names and save keys keep the old name. */
+    public static final String MOD = "auto_outfitting", OLD_MOD = "jonahs_auto_outfitting", LUNA = "lunalib", FILE = "data/config/auto_outfitting.json";
     static final Logger LOG = Global.getLogger(JAOSettings.class);
 
     public static boolean enabled = true, roles = true, civilianLogistics = true, civilianSmods, productionButton = true, allowDrawbacks, allStyles, specialWeapons = true, preferRare, cheatItems, communityTiers = true, keepPriority = true, logistics, debug, smodWait = true, fleetBalance = true, ratSettlement = true, shroudedHullmods, flagshipBalanced = true;

@@ -15,6 +15,8 @@
 
 Download the zip from the [latest release](https://github.com/Mjolniar/auto-outfitting/releases/latest), extract it into `Starsector/mods/` (over the old folder to update) and turn it on in the launcher. LunaLib is optional. It runs on Starsector 0.98a and 0.98.5a, and you can add it to a save or take it out at any time.
 
+The mod id changed to `auto_outfitting` in 0.5.118. If you're updating from an older version, tick the mod again in the launcher or TriOS, and untick or delete the old copy if your mod manager kept it. Saves and LunaLib settings carry over.
+
 ## License
 
 You can put it in modpacks, reupload it, fork it or build on it without asking or crediting me, just don't sell it. See [LICENSE](LICENSE). To build it, compile `src/` with JDK 17 against the `starsector-core` jars.

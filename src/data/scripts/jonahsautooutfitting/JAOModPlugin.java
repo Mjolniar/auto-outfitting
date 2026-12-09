@@ -11,6 +11,14 @@ import com.fs.starfarer.api.Global;
 public class JAOModPlugin extends BaseModPlugin {
     @Override
     public void onApplicationLoad() {
+        // 0.5.118: a mod manager can keep the copy with the old mod id next to this one; both hold the same classes
+        if (Global.getSettings().getModManager().isModEnabled(JAOSettings.OLD_MOD))
+            throw new RuntimeException("Auto Outfitting is enabled twice. Its mod id changed from " + JAOSettings.OLD_MOD + " to " + JAOSettings.MOD
+                    + ": untick or delete the older copy, then start the game again.");
+        // 0.5.118: the values saved under the old mod id, before anything reads the new ones
+        boolean carried = JAOIdCarry.run();
+        try { if (carried && JAOSettings.luna()) JAOLuna.reread(); }
+        catch (Throwable t) { Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: LunaLib did not reread the copied settings", t); }
         try { if (JAOSettings.luna()) JAOLuna.register(); }
         catch (Throwable t) { Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: LunaLib link failed; using " + JAOSettings.FILE, t); }
         JAOSettings.load();
@@ -42,7 +50,12 @@ public class JAOModPlugin extends BaseModPlugin {
      * so neither mod needs the other's classes. Written on load and whenever the settings change.
      */
     static void publishStatus() {
-        try { Global.getSector().getMemoryWithoutUpdate().set("$jonahs_status_" + JAOSettings.MOD, "on: " + JAOSettings.summary()); }
+        // both ids: a reader may look under the id the mod had before 0.5.118
+        try {
+            String line = "on: " + JAOSettings.summary();
+            Global.getSector().getMemoryWithoutUpdate().set("$jonahs_status_" + JAOSettings.MOD, line);
+            Global.getSector().getMemoryWithoutUpdate().set("$jonahs_status_" + JAOSettings.OLD_MOD, line);
+        }
         catch (Throwable ignored) { }   // no sector yet (title screen); the next game load writes it
     }
 

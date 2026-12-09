@@ -102,7 +102,8 @@ final class JAOProduction {
     // ------------------------------------------------------------------ what AoTD's orders take from your colonies
 
     /** Auto Colonies: from 0.2.39.0 its Special project supply plans producers for what AoTD's production orders take. */
-    static final String CM_ID = "jonah_tweaks";
+    /** Auto Colonies by its mod id: the new one, then the one it had before. */
+    static final String[] CM_IDS = { "auto_colonies", "jonah_tweaks" };
 
     /** AoTD only: commodity id -> units these items take from your colonies; empty without AoTD or if it can't be read. */
     static Map<String, Integer> resources(Map<String, Integer> weapons, Map<String, Integer> wings) {
@@ -243,8 +244,10 @@ final class JAOProduction {
      */
     static boolean colonyManagerSupplies() {
         try {
-            if (!Global.getSettings().getModManager().isModEnabled(CM_ID)) return false;
-            String v = Global.getSettings().getModManager().getModSpec(CM_ID).getVersion().replaceFirst("^[^0-9]+", "");
+            String cm = null;
+            for (String id : CM_IDS) if (cm == null && Global.getSettings().getModManager().isModEnabled(id)) cm = id;
+            if (cm == null) return false;
+            String v = Global.getSettings().getModManager().getModSpec(cm).getVersion().replaceFirst("^[^0-9]+", "");
             String[] p = v.split("[^0-9]+");
             // Auto Colonies numbers with a leading 0 since 2026-11-11 (2.45.2 became 0.2.45.2, then 0.3.0.0): skip it
             int at = p.length >= 3 && "0".equals(p[0]) ? 1 : 0;

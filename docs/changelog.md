@@ -1,5 +1,14 @@
 # Patch notes
 
+## 0.5.118 - 2026-12-09
+
+- Mod id: Changed from `jonahs_auto_outfitting` to `auto_outfitting`. After updating, tick Auto Outfitting again in the launcher or TriOS.
+- Mod id: The jar is `jars/autooutfitting.jar` and the options file is `data/config/auto_outfitting.json`.
+- Mod id: The game stops at startup with a message when the copy with the old id is enabled next to this one.
+- LunaLib: Settings saved under the old id are copied to the new id on the first start.
+- Saves: A save made under the old id loads. The load screen lists the old id as a utility mod that is no longer enabled.
+- Auto Colonies: Found by its new mod id (`auto_colonies`) and its old one.
+
 ## 0.5.117 - 2026-12-09
 
 - Compatibility: Set the game version to 0.98.5a-RC10. Starsector 0.98a and 0.98.5a up to RC10 are supported.
