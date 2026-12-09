@@ -1,5 +1,9 @@
 # Patch notes
 
+## 0.5.119 - 2026-12-09
+
+- Release: Removed the jar with the old name (`jars/jonahsautooutfitting.jar`) from the zip. The game did not load it.
+
 ## 0.5.118 - 2026-12-09
 
 - Mod id: Changed from `jonahs_auto_outfitting` to `auto_outfitting`. After updating, tick Auto Outfitting again in the launcher or TriOS.
