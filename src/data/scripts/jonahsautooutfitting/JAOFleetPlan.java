@@ -694,9 +694,10 @@ final class JAOFleetPlan {
     }
 
     /** The planned ship's build score at these ESR upgrade levels (id -> level), for buying levels (0.5.114). */
-    float scoreWithUpgrades(ShipPlan s, Map<String, Integer> levels) {
+    float scoreWithUpgrades(ShipPlan s, Map<String, Integer> levels, float quality) {
         PlanDelegate d = delegate(s.member, new ArrayList<>());
         d.upgrades = levels;
+        d.upgradeQuality = quality;
         ShipVariantAPI v = s.plan != null ? s.plan : variantOf.apply(s.member);
         return new JAOOptimizer(plugin, v.clone(), d, JAOSettings.style, false, true).scoreAsIs();
     }
@@ -805,6 +806,8 @@ final class JAOFleetPlan {
         java.util.Set<String> augments;
         /** ESR upgrade levels (0.5.114): plan the ship at these levels, id -> level (null: its own). */
         Map<String, Integer> upgrades;
+        /** ESR hull quality (0.5.116): plan the ship at this quality (0: its own). */
+        float upgradeQuality;
         com.fs.starfarer.api.characters.PersonAPI captain;
 
         PlanDelegate(List<AvailableWeapon> weapons, List<AvailableFighter> fighters, FleetMemberAPI member, List<String> hullmods) {

@@ -58,6 +58,13 @@ final class JAOEsr {
      */
     private static String[] upgradeIds = new String[0];
 
+    /** Hull quality (0.5.116): ESR's multiplier on every upgrade level, bought in steps at a market with Heavy Industry or Orbital Works. */
+    static final String QUALITY = "quality";
+    /** ESR bills quality with the Durability upgrade's materials (WorkshopDialog.materialsForQuality). */
+    private static final String QUALITY_MATERIALS = "durability";
+    private static MethodHandle yardQualityStep, setQualityCap, setQualityCostMult, priceQualityCost, dataSetQuality;
+    private static boolean qualityOk;
+
     static String[] upgradeIds() { return upgrades() ? upgradeIds : new String[0]; }
     private static boolean upTried, upOk;
     private static MethodHandle upById, upName, upCategory, upCostWeight, upMaterials, upAppliesTo, upApply, dataGetLevel, dataSetLevel,
@@ -264,6 +271,17 @@ final class JAOEsr {
             if (ids.isEmpty()) throw new IllegalStateException("Upgrade has no entries");
             upgradeIds = ids.toArray(new String[0]);
             upOk = true;
+            try {
+                yardQualityStep = l.findVirtual(yard, "getQualityStep", MethodType.methodType(float.class));
+                setQualityCap = l.findStatic(settings, "qualityCap", MethodType.methodType(float.class));
+                setQualityCostMult = l.findStatic(settings, "qualityCostMult", MethodType.methodType(float.class));
+                priceQualityCost = l.findStatic(pricing, "qualityCost", MethodType.methodType(float.class, float.class, float.class, float.class, float.class));
+                dataSetQuality = l.findVirtual(data, "setQuality", MethodType.methodType(void.class, float.class));
+                qualityOk = upById.invoke(QUALITY_MATERIALS) != null;
+            } catch (Throwable t) {
+                qualityOk = false;
+                Global.getLogger(JAOEsr.class).warn("Auto Outfitting: Extra System Reloaded's hull quality calls aren't reachable; hull quality is left alone", t);
+            }
             Global.getLogger(JAOEsr.class).info("Auto Outfitting: Extra System Reloaded upgrade levels are reachable; Optimize fleet can buy them");
         } catch (Throwable t) {
             upOk = false;
@@ -305,6 +323,59 @@ final class JAOEsr {
             if (d != null) return (float) dataGetQuality.invoke(d);
             return (float) dataStartingQuality.invoke(m.getId());
         } catch (Throwable t) { return 1f; }
+    }
+
+    /** ESR's hull quality calls are reachable. */
+    static boolean qualityBuys() { return upgrades() && qualityOk; }
+
+    /** ESR's highest hull quality (Settings.qualityCap). */
+    static float qualityCap() { try { return (float) setQualityCap.invoke(); } catch (Throwable t) { return 0f; } }
+
+    /** The hull quality one purchase adds at this market (0: no Heavy Industry or Orbital Works there, ESR's Shipyard.canImproveQuality). */
+    static float qualityStep(com.fs.starfarer.api.campaign.econ.MarketAPI market) {
+        try { Object y = yardAt.invoke(market); return y == null ? 0f : Math.max(0f, (float) yardQualityStep.invoke(y)); } catch (Throwable t) { return 0f; }
+    }
+
+    /** Credits for taking the ship's hull quality from one value to the next at this market (ESR's WorkshopDialog.qualityPrice). */
+    static int qualityPrice(FleetMemberAPI m, float from, float to, com.fs.starfarer.api.campaign.econ.MarketAPI market) {
+        try {
+            float cost = (float) priceQualityCost.invoke(m.getHullSpec().getBaseValue(), from, to - from, (float) setQualityCostMult.invoke());
+            float discount = 0f;
+            try { Object y = yardAt.invoke(market); if (y != null) discount = (float) yardDiscount.invoke(y); } catch (Throwable ignored) { }
+            return (int) priceRound.invoke((float) priceDiscounted.invoke(cost, discount));
+        } catch (Throwable t) { return Integer.MAX_VALUE; }
+    }
+
+    /** ESR's bill for a hull quality step at this price (credits, or the materials method with Durability's materials). Null when it can't be made. */
+    static Object qualityBill(int price, boolean materials) {
+        try {
+            Object u = upById.invoke(QUALITY_MATERIALS);
+            return payBill.invoke(materials ? methodMaterials : methodCredits, price, (java.util.Map<?, ?>) upMaterials.invoke(u), true);
+        } catch (Throwable t) { return null; }
+    }
+
+    /**
+     * Buys a hull quality step the way ESR's bay does (improveQuality): pays the bill, sets the quality, records the
+     * investment and syncs ESR's hullmod. Returns the bill's value, or -1 when nothing was paid.
+     */
+    static float buyQuality(FleetMemberAPI m, float to, Object bill, CargoAPI cargo, CargoAPI storage) {
+        try {
+            if (bill == null || !qualityOk) return -1f;
+            Object d = shipGetOrCreate.invoke(m);
+            fixQuality.invoke(d);
+            Object receipt = payPay.invoke(bill, cargo, storage);
+            if (receipt == null) return -1f;
+            float value = (float) receiptValue.invoke(receipt);
+            dataSetQuality.invoke(d, to);
+            dataAddInvested.invoke(d, value);
+            try { sync.invoke(m); m.updateStats(); } catch (Throwable t) {
+                Global.getLogger(JAOEsr.class).warn("Auto Outfitting: " + m.getShipName() + " took a hull quality step but its refresh failed; ESR syncs it again", t);
+            }
+            return value;
+        } catch (Throwable t) {
+            Global.getLogger(JAOEsr.class).error("Auto Outfitting: couldn't improve hull quality on " + m.getShipName(), t);
+            return -1f;
+        }
     }
 
     /** Credits for buying level newLevel of this upgrade on the ship at this market (ESR's WorkshopDialog.upgradePrice). */
@@ -375,13 +446,14 @@ final class JAOEsr {
     /**
      * The test ship at these upgrade levels (id -> level): ESR's hullmod has already applied the ship's own levels under
      * its modifier id, so applying each planned level under the same id replaces them (MutableStat keeps one entry per
-     * source). Every level the plan gives the ship is passed in, its own included.
+     * source). Every level the plan gives the ship is passed in, its own included. quality: the planned hull quality
+     * (0: the ship's own).
      */
-    static void applyLevels(MutableShipStatsAPI st, ShipAPI.HullSize size, FleetMemberAPI m, java.util.Map<String, Integer> levels) {
+    static void applyLevels(MutableShipStatsAPI st, ShipAPI.HullSize size, FleetMemberAPI m, java.util.Map<String, Integer> levels, float quality) {
         if (levels == null || levels.isEmpty() || !upgrades()) return;
         try {
             int max = (int) setMaxLevel.invoke();
-            float q = quality(m), strength = (float) setStrength.invoke();
+            float q = quality > 0f ? quality : quality(m), strength = (float) setStrength.invoke();
             for (java.util.Map.Entry<String, Integer> e : levels.entrySet()) {
                 Object u = upById.invoke(e.getKey());
                 if (u == null || e.getValue() <= 0) continue;

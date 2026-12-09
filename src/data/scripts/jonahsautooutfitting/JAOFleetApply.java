@@ -297,7 +297,8 @@ final class JAOFleetApply {
     }
 
     /** Upgrade levels the plan buys (0 without it). */
-    int upgradeLevels() { return upgrades == null ? 0 : upgrades.levels(); }
+    /** Levels and hull quality steps the plan buys. */
+    int upgradeLevels() { return upgrades == null ? 0 : upgrades.buys.size(); }
 
     /** Officers the placement moves (0 without it). */
     int officerMoves() { return officers == null ? 0 : officers.moves.size(); }
@@ -354,6 +355,8 @@ final class JAOFleetApply {
                 upgrades.buys.clear();
                 upgrades.lines.clear();
                 upgrades.target.clear();
+                upgrades.qualitySteps = 0;
+                upgrades.spent = 0;
             }
         }
         return true;
@@ -773,13 +776,14 @@ final class JAOFleetApply {
             }
         }
         // 2d. ESR upgrade levels (0.5.114), after the repairs, from the credits left in cargo
-        int levelsBought = 0;
+        int levelsBought = 0, stepsBought = 0;
         float levelsSpent = 0f;
         if (upgrades != null) {
             try {
                 float[] r = upgrades.apply();
                 levelsBought = Math.round(r[0]);
                 levelsSpent = r[1];
+                stepsBought = Math.round(r[2]);
             } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't buy the upgrade levels", t); }
         }
         // 3. what came off and wasn't used again goes to storage
@@ -841,7 +845,8 @@ final class JAOFleetApply {
                 + (changedSmods > 0 ? ", changed " + changedSmods + " s-mod" + (changedSmods > 1 ? "s" : "") + " for " + Misc.getDGSCredits(changeSpent) : "")
                 + (moved > 0 ? ", moved " + moved + " officer" + (moved > 1 ? "s" : "") : "")
                 + (augmentsPlaced > 0 ? ", installed " + augmentsPlaced + " augment" + (augmentsPlaced > 1 ? "s" : "") : "")
-                + (levelsBought > 0 ? ", bought " + levelsBought + " upgrade level" + (levelsBought > 1 ? "s" : "") + " for " + Misc.getDGSCredits(levelsSpent) : "")
+                + (levelsBought + stepsBought > 0 ? ", bought " + levelsBought + " upgrade level" + (levelsBought == 1 ? "" : "s")
+                + (stepsBought > 0 ? " and " + stepsBought + " hull quality step" + (stepsBought == 1 ? "" : "s") : "") + " for " + Misc.getDGSCredits(levelsSpent) : "")
                 + (repaired > 0 ? ", removed the d-mods on " + repaired + " ship" + (repaired > 1 ? "s" : "") + " (" + (partsUsed > 0 ? partsUsed + " Domain-grade Parts" : "")
                         + (partsUsed > 0 && repairSpent > 0 ? ", " : "") + (repairSpent > 0 ? Misc.getDGSCredits(repairSpent) : "") + ")" : "")
                 + (strippedStored > 0 ? ", stripped " + strippedStored + " stored ship" + (strippedStored > 1 ? "s" : "") : "")

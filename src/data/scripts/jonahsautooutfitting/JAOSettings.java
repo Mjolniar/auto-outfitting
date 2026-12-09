@@ -33,6 +33,10 @@ public class JAOSettings {
     /** Gain share a level must add per 10,000 credits (the setting is in percent: 0.1 = 0.001). */
     public static float esrMinGain = 0.001f;
     public static String[] esrPick = new String[0], esrSkip = new String[0], esrCivilianPick = {"logistics", "holds"};
+    /** ESR upgrade weights (0.5.116): all warships, then one list per role; the highest hull quality to buy in percent (0: ESR's cap). */
+    public static java.util.Map<String, Float> esrWeights = new java.util.LinkedHashMap<>();
+    public static final java.util.Map<JAORole, java.util.Map<String, Float>> esrRoleWeights = new java.util.EnumMap<>(JAORole.class);
+    public static int esrQualityMax;
     /** Optimize fleet's "Change s-mods with credits" (0.5.57): gain one s-mod change must add (scaled by ship size). */
     public static float smodChangeMinGain = 0.1f;
     /** AI Tweaks' Custom AI on every cruiser and capital (0.5.64, user 11/17). */
@@ -121,6 +125,12 @@ public class JAOSettings {
         esrPick = ids(string("jao_esrPick", ""));
         esrSkip = ids(string("jao_esrSkip", ""));
         esrCivilianPick = ids(string("jao_esrCivilianPick", "logistics, holds"));
+        esrQualityMax = clamp(integer("jao_esrQualityMax", 0), 0, 1000);
+        esrWeights = JAOUpgrades.parseWeights(string("jao_esrWeights", ""));
+        esrRoleWeights.clear();
+        for (JAORole wr : JAORole.values()) {
+            if (wr != JAORole.CIVILIAN) esrRoleWeights.put(wr, JAOUpgrades.parseWeights(string(JAOUpgrades.weightKey(wr), JAOUpgrades.defaultWeights(wr))));
+        }
         customAi = bool("jao_customAi", true);
         debug = bool("jao_debug", false);
         refundSmods = bool("jao_debugRefundSmods", false);
@@ -169,7 +179,7 @@ public class JAOSettings {
                 + ")"
                 + (customAi ? ", Custom AI on capitals" : "")
                 + ", ESR levels: order " + esrOrder + ", cap " + esrMaxLevel + " (" + esrMaxFrigate + "/" + esrMaxDestroyer + "/" + esrMaxCruiser + "/" + esrMaxCapital + "), per ship " + esrPerShip
-                + ", min gain " + esrMinGain + (esrPick.length > 0 ? ", pick " + java.util.Arrays.toString(esrPick) : "") + (esrSkip.length > 0 ? ", skip " + java.util.Arrays.toString(esrSkip) : "") + ", civilian " + java.util.Arrays.toString(esrCivilianPick)
+                + ", min gain " + esrMinGain + (esrPick.length > 0 ? ", pick " + java.util.Arrays.toString(esrPick) : "") + (esrSkip.length > 0 ? ", skip " + java.util.Arrays.toString(esrSkip) : "") + ", civilian " + java.util.Arrays.toString(esrCivilianPick) + ", weights " + esrWeights + " by role " + esrRoleWeights + ", quality max " + esrQualityMax
                 + (debug ? ", debug log" : "");
     }
 }

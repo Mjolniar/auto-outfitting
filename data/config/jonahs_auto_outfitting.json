@@ -52,6 +52,18 @@
 	"jao_esrPick":"",                # warships: upgrade ids to buy in order, e.g. "weapons, flux_grid" (empty = by gain per credit)
 	"jao_esrSkip":"",                # upgrade ids never bought (ignored with jao_esrPick set)
 	"jao_esrCivilianPick":"logistics, holds",   # civilian ships: upgrade ids to buy in order (empty = none)
+	"jao_esrQualityMax":0,           # highest hull quality to buy, percent (0 = ESR's cap)
+	"jao_esrWeights":"",             # upgrade weights on every warship, e.g. "weapons=1.5, engines=0.5" (left out = 1, 0 = never)
+	"jao_esrWeightsSkirmisher":"engines=1.25, conditioning=1",   # per role; these go before jao_esrWeights
+	"jao_esrWeightsFlanker":"engines=1.25",
+	"jao_esrWeightsLine":"",
+	"jao_esrWeightsAnchor":"durability=1.25",
+	"jao_esrWeightsCarrier":"hangars=1.5",
+	"jao_esrWeightsBattleCarrier":"hangars=1.25",
+	"jao_esrWeightsSupport":"",
+	"jao_esrWeightsPhase":"defenses=1.25, systems=1.25",
+	"jao_esrWeightsMissileBoat":"magazines=1.25",
+	"jao_esrWeightsBrawler":"durability=1.25",
 
 	# fleet production order (the Order weapons for fleet button on the refit screen, false hides only that button)
 	"jao_productionButton":true,

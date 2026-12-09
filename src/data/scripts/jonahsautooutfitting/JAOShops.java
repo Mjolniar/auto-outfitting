@@ -58,6 +58,30 @@ final class JAOShops {
         Stub(CampaignUIAPI.CoreUITradeMode mode) { this.mode = mode; }
         public CampaignUIAPI.CoreUITradeMode getTradeMode() { return mode; }
         public HintPanelAPI getHintPanel() { return null; }
+        // 0.5.116: Starsector 0.98.5a-RC10 made CoreUIAPI a UIPanelAPI. The stand-in is never drawn or laid out: every
+        // panel call does nothing. No @Override, so the class also compiles and loads on RC9, which has none of these.
+        public com.fs.starfarer.api.ui.PositionAPI addComponent(com.fs.starfarer.api.ui.UIComponentAPI c) { return null; }
+        public void removeComponent(com.fs.starfarer.api.ui.UIComponentAPI c) { }
+        public void bringComponentToTop(com.fs.starfarer.api.ui.UIComponentAPI c) { }
+        public void sendToBottom(com.fs.starfarer.api.ui.UIComponentAPI c) { }
+        public com.fs.starfarer.api.ui.UIComponentAPI wrapAndAdd(com.fs.starfarer.api.ui.UIComponentAPI c, com.fs.starfarer.api.util.FaderUtil f) { return null; }
+        public com.fs.starfarer.api.ui.PositionAPI createPosition() { return null; }
+        public void clearChildren() { }
+        public List<com.fs.starfarer.api.ui.UIComponentAPI> getChildrenCopy2() { return new ArrayList<>(); }
+        public com.fs.starfarer.api.ui.PositionAPI getPosition() { return null; }
+        public void render(float alpha) { }
+        public void advance(float amount) { }
+        public void setOpacity(float opacity) { }
+        public float getOpacity() { return 0f; }
+        public void focusLost() { }
+        public float getWidth() { return 0f; }
+        public float getHeight() { return 0f; }
+        public float getX() { return 0f; }
+        public float getY() { return 0f; }
+        public com.fs.starfarer.api.ui.UIPanelAPI getParent() { return null; }
+        public void setParent2(com.fs.starfarer.api.ui.UIPanelAPI p) { }
+        public void setPosition2(com.fs.starfarer.api.ui.PositionAPI p) { }
+        public void processInput(List<com.fs.starfarer.api.input.InputEventAPI> events) { }
     }
 
     /** Trade mode of the screen, OPEN when it can't be read. */

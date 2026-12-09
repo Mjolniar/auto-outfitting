@@ -18,8 +18,9 @@ import java.util.TreeMap;
 /**
  * Extra System Reloaded upgrade levels for Optimize fleet (0.5.114, user 12/09: "support for extra systems bay",
  * "auto upgrading ships", "prioritizing player ship/capitals", "configurable parameters ... what should be prioritized
- * and for what ships in what order"; reworked in 0.5.115). "Buy upgrade levels" in the Optimize fleet panel, off by
- * default, shown with ESR.
+ * and for what ships in what order"; reworked in 0.5.115; 0.5.116, user 12/09: "needs weights for what is good for each
+ * hull", "increasing the hull quality needs to also be factored"). "Buy upgrade levels" in the Optimize fleet panel, off
+ * by default, shown with ESR.
  *  - Only at a friendly market with a spaceport (ESR's Extra Systems bay), like augments.
  *  - Credits: what the credit limit has left after shop items, s-mod changes and d-mod repairs. Prices are ESR's for this
  *    market (shipyard discount included).
@@ -29,33 +30,41 @@ import java.util.TreeMap;
  *  - Ships: the planned ships whose type box is on, not locked or mothballed, in the order the setting picks: flagship
  *    first then biggest (default), biggest first, smallest first, flagship only, or best gain per credit across the
  *    fleet (gain share x deployment points per credit).
- *  - Warships: with "Upgrades to buy, in order" empty, the level whose gain in the ship's build score per credit is
- *    highest, and it has to add the minimum gain per 10,000 credits. With a list, only the listed upgrades, the first
- *    one first, up to the cap. Civilian ships: only their own list (logistics and cargo holds by default); the fleet
- *    upgrades add nothing a build score sees.
+ *  - Warships: with "Upgrades for warships, in order" empty, the level whose gain in the ship's build score per credit
+ *    is highest, and it has to add the minimum gain per 10,000 credits. The build score is the hull's own (its role, its
+ *    planned fit); the gain is then multiplied by the upgrade's weight for the hull's role (the role's list, else the
+ *    all-warships list, else 1; 0: never). A fleet upgrade (logistics, holds, sensors, conditioning) is scored on a
+ *    warship only when a weight list names it. With a pick list, only the listed upgrades, the first one first, up to
+ *    the cap. Civilian ships: only their own list (logistics and cargo holds by default).
+ *  - Hull quality (the "quality" id; "Improve hull quality" in the panel, on by default): ESR's multiplier on every
+ *    level. One step (the market's shipyard step, up to ESR's cap or the setting) is a candidate like a level: its gain
+ *    is the build score with every planned level at the next quality. Needs Heavy Industry or Orbital Works here.
  *  - Caps: the highest level setting (0 = ESR's own maximum), one per hull size when set, levels per ship per run, ESR's
  *    own rules (appliesTo), and overclock levels past ESR's maximum only with the panel box on, one story point each
  *    from what the s-mod planner left above the reserve.
- *  - Scoring: a ship's base and each upgrade's next level are scored once; after a level is bought only that upgrade is
- *    scored again (the others keep their gain), and everything on the ship again after every third level.
- *  - Apply buys after the refit and the d-mod repairs, each level checked again against the ship's level and the bill.
+ *  - Scoring: a ship's base and each candidate are scored once; after a level is bought only that upgrade is scored
+ *    again, the quality step's gain grows by the level's gain x step / quality, and after a quality step the other
+ *    gains grow by the quality ratio; everything on the ship is scored again after every third purchase.
+ *  - Apply buys after the refit and the d-mod repairs, each purchase checked again against the ship and the bill.
  */
 final class JAOUpgrades {
     /** Sector persistent data keys (per save). */
-    static final String BUY = "jao_esrBuy", MATERIALS = "jao_esrMaterials", OVERCLOCK = "jao_esrOverclock";
+    static final String BUY = "jao_esrBuy", MATERIALS = "jao_esrMaterials", OVERCLOCK = "jao_esrOverclock", QUALITY_ON = "jao_esrQuality";
     static final String TYPE_FRIGATES = "jao_esrFrigates", TYPE_DESTROYERS = "jao_esrDestroyers", TYPE_CRUISERS = "jao_esrCruisers",
             TYPE_CAPITALS = "jao_esrCapitals", TYPE_CIVILIAN = "jao_esrCivilian";
     /** Ship order settings (jao_esrOrder). */
     static final int FLAGSHIP_THEN_BIGGEST = 0, BIGGEST = 1, SMALLEST = 2, FLAGSHIP_ONLY = 3, BEST_GAIN = 4;
-    /** Fleet cargo keeps this many days of supplies when levels are paid in materials. */
+    /** Fleet cargo keeps this many days of supplies when purchases are paid in materials. */
     static final float SUPPLY_DAYS = 30f;
-    /** Every gain on a ship is scored again after this many levels bought on it. */
+    /** Every gain on a ship is scored again after this many purchases on it. */
     static final int RESCORE_EVERY = 3;
     static final String SUPPLIES = "supplies";
+    static final String QUALITY = JAOEsr.QUALITY;
 
     static boolean buy() { return flag(BUY, false); }
     static boolean materials() { return flag(MATERIALS, false); }
     static boolean overclock() { return flag(OVERCLOCK, false); }
+    static boolean qualityOn() { return flag(QUALITY_ON, true); }
 
     private static boolean flag(String key, boolean def) {
         try {
@@ -101,6 +110,11 @@ final class JAOUpgrades {
         }
     }
 
+    /** The hull quality cap: ESR's, or the setting in percent when it is set and lower. Pure. */
+    static float qualityCap(float esrCap, int settingPct) {
+        return settingPct > 0 ? Math.min(esrCap, settingPct / 100f) : esrCap;
+    }
+
     static String orderName(int order) {
         switch (order) {
             case BIGGEST: return "biggest ships first";
@@ -121,7 +135,57 @@ final class JAOUpgrades {
         return v >= minGain ? v : 0f;
     }
 
-    /** One planned level. */
+    /** "weapons=1.5, engines=0.5" as id -> weight (0 to 10); entries that don't read as id=number are left out. Pure. */
+    static Map<String, Float> parseWeights(String s) {
+        Map<String, Float> out = new LinkedHashMap<>();
+        if (s == null) return out;
+        for (String part : s.toLowerCase().split(",")) {
+            int eq = part.indexOf('=');
+            if (eq <= 0) continue;
+            String id = part.substring(0, eq).trim();
+            try {
+                float w = Float.parseFloat(part.substring(eq + 1).trim());
+                if (!id.isEmpty() && !Float.isNaN(w)) out.put(id, Math.max(0f, Math.min(10f, w)));
+            } catch (NumberFormatException ignored) { }
+        }
+        return out;
+    }
+
+    /** The weight of an upgrade on a hull: its role's list, else the all-warships list, else 1. Pure. */
+    static float weight(String id, Map<String, Float> all, Map<String, Float> role) {
+        if (role != null && role.containsKey(id)) return role.get(id);
+        if (all != null && all.containsKey(id)) return all.get(id);
+        return 1f;
+    }
+
+    /** The settings key of a role's weight list: jao_esrWeightsBattleCarrier for BATTLE_CARRIER. */
+    static String weightKey(JAORole r) {
+        StringBuilder b = new StringBuilder("jao_esrWeights");
+        for (String w : r.name().toLowerCase().split("_")) if (!w.isEmpty()) b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        return b.toString();
+    }
+
+    /**
+     * A role's weights until the player sets them: a nudge toward what the role is for, on top of the build score
+     * (which already scores the hull by its role). Conditioning is a fleet upgrade, so naming it lets skirmishers score
+     * its peak performance time.
+     */
+    static String defaultWeights(JAORole r) {
+        switch (r) {
+            case SKIRMISHER: return "engines=1.25, conditioning=1";
+            case FLANKER: return "engines=1.25";
+            case CARRIER: return "hangars=1.5";
+            case BATTLE_CARRIER: return "hangars=1.25";
+            case PHASE: return "defenses=1.25, systems=1.25";
+            case MISSILE_BOAT: return "magazines=1.25";
+            case ANCHOR: case BRAWLER: return "durability=1.25";
+            default: return "";
+        }
+    }
+
+    static String pct(float quality) { return Math.round(quality * 100f) + "%"; }
+
+    /** One planned purchase: an upgrade level, or a hull quality step (id QUALITY, level 0). */
     static final class Buy {
         final FleetMemberAPI member;
         final String id;
@@ -132,10 +196,15 @@ final class JAOUpgrades {
         /** Paid with ESR's materials price (commodities, no credits). */
         final boolean materials;
         final boolean overclock;
+        /** A quality step: the hull quality before and after. */
+        final float qFrom, qTo;
 
-        Buy(FleetMemberAPI member, String id, int level, int credits, Map<String, Integer> goods, boolean materials, boolean overclock) {
+        Buy(FleetMemberAPI member, String id, int level, int credits, Map<String, Integer> goods, boolean materials, boolean overclock, float qFrom, float qTo) {
             this.member = member; this.id = id; this.level = level; this.credits = credits; this.goods = goods; this.materials = materials; this.overclock = overclock;
+            this.qFrom = qFrom; this.qTo = qTo;
         }
+
+        boolean quality() { return QUALITY.equals(id); }
     }
 
     final JAOFleetPlan fleet;
@@ -143,7 +212,11 @@ final class JAOUpgrades {
     final MarketAPI market;
     final boolean materials, overclock;
     final int order;
+    /** ESR's upgrade ids, then QUALITY when quality steps can be bought here. */
     final String[] ids;
+    /** The index of the quality cell in ids (-1: no quality steps). */
+    final int qCell;
+    final float qStep, qCap;
     /** Ships in buying order, with each one's plan. */
     final List<JAOFleetPlan.ShipPlan> ships = new ArrayList<>();
     /** Credits the plan may still spend, and story points for overclock levels. */
@@ -157,10 +230,10 @@ final class JAOUpgrades {
     final List<Buy> buys = new ArrayList<>();
     /** Member id -> planned levels (only upgrades that change), for the model and the summary. */
     final Map<String, Map<String, Integer>> target = new LinkedHashMap<>();
-    /** "Ship: Weapons 2 -> 4, Flux Grid 0 -> 1" lines. */
+    /** "Ship (Role): Weapons 2 -> 4, Flux Grid 0 -> 1, hull quality 100% -> 110%" lines. */
     final List<String> lines = new ArrayList<>();
     double spent;
-    int spPlanned, scored;
+    int spPlanned, scored, qualitySteps;
     boolean done;
     /** Why nothing was bought (one line), when nothing was. */
     String note;
@@ -170,9 +243,16 @@ final class JAOUpgrades {
     private final Map<String, Integer> perShip = new LinkedHashMap<>();
     private final float[] base;
     private final boolean[] baseDone;
-    /** Candidate gains per ship and upgrade (NaN: not looked at yet, negative: not a candidate). */
+    /** Candidate gains per ship and cell (NaN: not looked at yet, negative: not a candidate). */
     private final float[][] gain;
     private final int[][] price;
+    /** Weights per ship and cell (the ship's role), and whether a weight list names the cell. */
+    private final float[][] weight;
+    private final boolean[][] named;
+    private final JAORole[] role;
+    /** Hull quality per ship: now, and under the plan. */
+    private final float[] q0, q;
+    private final int[] bought;
 
     JAOUpgrades(JAOFleetPlan fleet, CargoAPI cargo, CargoAPI storage, MarketAPI market, double credits, int storyPoints) {
         this.fleet = fleet;
@@ -182,7 +262,22 @@ final class JAOUpgrades {
         this.materials = materials();
         this.overclock = overclock();
         this.order = JAOSettings.esrOrder;
-        this.ids = JAOEsr.upgradeIds();
+        float step = 0f, cap = 0f;
+        if (qualityOn() && JAOEsr.qualityBuys()) {
+            step = JAOEsr.qualityStep(market);
+            cap = qualityCap(JAOEsr.qualityCap(), JAOSettings.esrQualityMax);
+        }
+        this.qStep = step;
+        this.qCap = cap;
+        String[] up = JAOEsr.upgradeIds();
+        if (step > 0f && cap > 0f && up.length > 0) {
+            ids = Arrays.copyOf(up, up.length + 1);
+            ids[up.length] = QUALITY;
+            qCell = up.length;
+        } else {
+            ids = up;
+            qCell = -1;
+        }
         this.credits = Math.max(0, credits);
         this.storyPoints = overclock ? Math.max(0, storyPoints) : 0;
         float reserve = 0f;
@@ -212,12 +307,28 @@ final class JAOUpgrades {
         baseDone = new boolean[n];
         gain = new float[n][u];
         price = new int[n][u];
-        for (float[] g : gain) Arrays.fill(g, Float.NaN);
+        weight = new float[n][u];
+        named = new boolean[n][u];
+        role = new JAORole[n];
+        q0 = new float[n];
+        q = new float[n];
+        bought = new int[n];
+        for (int i = 0; i < n; i++) {
+            Arrays.fill(gain[i], Float.NaN);
+            JAOFleetPlan.ShipPlan s = ships.get(i);
+            try { role[i] = s.civilian ? JAORole.CIVILIAN : JAOOptimizer.roleOf(s.member.getHullSpec()); } catch (Throwable t) { role[i] = null; }
+            Map<String, Float> rw = role[i] == null ? null : JAOSettings.esrRoleWeights.get(role[i]);
+            for (int c = 0; c < u; c++) {
+                weight[i][c] = weight(ids[c], JAOSettings.esrWeights, rw);
+                named[i][c] = JAOSettings.esrWeights.containsKey(ids[c]) || (rw != null && rw.containsKey(ids[c]));
+            }
+            q0[i] = q[i] = qCell >= 0 ? JAOEsr.quality(s.member) : 0f;
+        }
         done = n == 0 || u == 0 || (this.credits <= 0 && !materials);
         if (done) finish();
     }
 
-    /** The fixed list for this ship: the civilian list for a civilian plan, else "Upgrades to buy, in order" (empty: by gain). */
+    /** The fixed list for this ship: the civilian list for a civilian plan, else "Upgrades for warships, in order" (empty: by gain). */
     private static String[] pickFor(JAOFleetPlan.ShipPlan s) {
         return s.civilian ? JAOSettings.esrCivilianPick : JAOSettings.esrPick;
     }
@@ -235,11 +346,15 @@ final class JAOUpgrades {
     private Map<String, Integer> levels(JAOFleetPlan.ShipPlan s) {
         Map<String, Integer> m = new LinkedHashMap<>();
         for (String id : ids) {
+            if (QUALITY.equals(id)) continue;
             int l = plannedLevel(s, id);
             if (l > 0) m.put(id, l);
         }
         return m;
     }
+
+    /** The quality a step takes ship s to. */
+    private float nextQuality(int s) { return Math.min(qCap, q[s] + qStep); }
 
     /** Plans for about budgetMs; true when done. */
     boolean step(long budgetMs) {
@@ -250,7 +365,7 @@ final class JAOUpgrades {
             if (credits <= 0 && !materials) { exhausted = true; break; }
             if (System.nanoTime() >= end) break;
             if (order == BEST_GAIN) {
-                // every ship's candidates first, then the best level fleet-wide
+                // every ship's candidates first, then the best purchase fleet-wide
                 int s = nextUnscored();
                 if (s >= 0) { score(s); continue; }
                 int bs = -1, bu = -1;
@@ -292,40 +407,56 @@ final class JAOUpgrades {
 
     /**
      * Looks at ship s's open cells: the ones that can't be bought are closed for free, and at most one build score is
-     * worked out per call (the ship's base, or one upgrade's next level).
+     * worked out per call (the ship's base, or one candidate).
      */
     private void score(int s) {
         JAOFleetPlan.ShipPlan sp = ships.get(s);
         try {
             String[] pick = pickFor(sp);
             boolean fixed = pick.length > 0;
+            List<String> picked = Arrays.asList(pick), skip = Arrays.asList(JAOSettings.esrSkip);
             int cap = cap(sp.member.getHullSpec().getHullSize(), overclock);
             int perRun = JAOSettings.esrPerShip;
             boolean full = perRun > 0 && perShip.getOrDefault(sp.member.getId(), 0) >= perRun;
             for (int u = 0; u < ids.length; u++) {
                 if (!Float.isNaN(gain[s][u])) continue;
                 String id = ids[u];
-                int level = plannedLevel(sp, id);
-                boolean allowed = fixed ? Arrays.asList(pick).contains(id) : !Arrays.asList(JAOSettings.esrSkip).contains(id) && JAOEsr.combatUpgrade(id);
-                if (full || !allowed || level >= cap || (level >= JAOEsr.maxLevel() && storyPoints <= 0) || !JAOEsr.upgradeApplies(sp.member, id)) {
-                    gain[s][u] = -1f;
-                    continue;
+                boolean isQ = u == qCell;
+                // by gain: a weight above 0, not skipped, and a combat upgrade or one a weight list names
+                boolean allowed = fixed ? picked.contains(id) : weight[s][u] > 0f && !skip.contains(id) && (isQ || named[s][u] || JAOEsr.combatUpgrade(id));
+                int p;
+                if (isQ) {
+                    if (full || !allowed || q[s] >= qCap - 1e-4f) { gain[s][u] = -1f; continue; }
+                    p = JAOEsr.qualityPrice(sp.member, q[s], nextQuality(s), market);
+                } else {
+                    int level = plannedLevel(sp, id);
+                    if (full || !allowed || level >= cap || (level >= JAOEsr.maxLevel() && storyPoints <= 0) || !JAOEsr.upgradeApplies(sp.member, id)) {
+                        gain[s][u] = -1f;
+                        continue;
+                    }
+                    p = JAOEsr.price(sp.member, id, level + 1, market);
                 }
-                int p = JAOEsr.price(sp.member, id, level + 1, market);
                 price[s][u] = p;
-                // credits only go down while planning: a level they can't pay now stays out (materials are checked when it's taken)
+                // credits only go down while planning: a purchase they can't pay now stays out (materials are checked when it's taken)
                 if (p == Integer.MAX_VALUE || p <= 0 || (!materials && p > credits + 0.5)) { gain[s][u] = -1f; continue; }
                 if (fixed) { gain[s][u] = 0f; continue; }
                 Map<String, Integer> have = levels(sp);
+                // quality multiplies levels: with none on the ship a step adds nothing yet (take() raises it as levels come)
+                if (isQ && have.isEmpty()) { gain[s][u] = 0f; continue; }
                 if (!baseDone[s]) {
-                    base[s] = fleet.scoreWithUpgrades(sp, have);
+                    base[s] = fleet.scoreWithUpgrades(sp, have, q[s]);
                     baseDone[s] = true;
                     scored++;
                     return;
                 }
-                Map<String, Integer> with = new LinkedHashMap<>(have);
-                with.put(id, level + 1);
-                gain[s][u] = Math.max(0f, fleet.scoreWithUpgrades(sp, with) - base[s]);
+                float with;
+                if (isQ) with = fleet.scoreWithUpgrades(sp, have, nextQuality(s));
+                else {
+                    Map<String, Integer> next = new LinkedHashMap<>(have);
+                    next.put(id, plannedLevel(sp, id) + 1);
+                    with = fleet.scoreWithUpgrades(sp, next, q[s]);
+                }
+                gain[s][u] = Math.max(0f, with - base[s]);
                 scored++;
                 return;
             }
@@ -336,9 +467,9 @@ final class JAOUpgrades {
     }
 
     /**
-     * How good the next level of upgrade u on ship s is (0: not taken). A scored level: its gain share per 10,000
-     * credits when that reaches the minimum, times the ship's deployment points in the fleet-wide order. A listed level:
-     * a small value by list position (first listed first), under any scored one.
+     * How good the next purchase in cell u on ship s is (0: not taken). A scored one: its weighted gain share per
+     * 10,000 credits when that reaches the minimum, times the ship's deployment points in the fleet-wide order. A listed
+     * one: a small value by list position (first listed first), under any scored one.
      */
     private float ratio(int s, int u) {
         float g = gain[s][u];
@@ -348,10 +479,10 @@ final class JAOUpgrades {
         if (perRun > 0 && perShip.getOrDefault(sp.member.getId(), 0) >= perRun) return 0f;
         int p = price[s][u];
         if (!materials && p > credits + 0.5) return 0f;
-        if (plannedLevel(sp, ids[u]) >= JAOEsr.maxLevel() && storyPoints <= 0) return 0f;
+        if (u != qCell && plannedLevel(sp, ids[u]) >= JAOEsr.maxLevel() && storyPoints <= 0) return 0f;
         String[] pick = pickFor(sp);
         if (pick.length > 0) return (1000 - Math.min(999, Arrays.asList(pick).indexOf(ids[u]))) * 1e-9f;
-        float v = per10k(g, base[s], p, JAOSettings.esrMinGain);
+        float v = per10k(g * weight[s][u], base[s], p, JAOSettings.esrMinGain);
         return order == BEST_GAIN ? v * Math.max(1f, sp.member.getDeploymentPointsCost()) : v;
     }
 
@@ -363,7 +494,7 @@ final class JAOUpgrades {
 
     /**
      * Whether the plan can still pay this bill: its credits out of the credits left, its goods out of cargo then storage
-     * (ESR's order) beyond what earlier levels take, and fleet cargo keeps its supply reserve. fromCargo gets the units
+     * (ESR's order) beyond what earlier purchases take, and fleet cargo keeps its supply reserve. fromCargo gets the units
      * that come out of fleet cargo.
      */
     private boolean payable(Object bill, Map<String, Integer> fromCargo) {
@@ -382,25 +513,26 @@ final class JAOUpgrades {
         return true;
     }
 
-    /** Plans the next level of upgrade u on ship s; false when no bill for it can be paid from what's left. */
+    /** Plans the next purchase in cell u on ship s; false when no bill for it can be paid from what's left. */
     private boolean take(int s, int u) {
         JAOFleetPlan.ShipPlan sp = ships.get(s);
         String id = ids[u];
-        int level = plannedLevel(sp, id);
-        boolean oc = level >= JAOEsr.maxLevel();
+        boolean isQ = u == qCell;
+        int level = isQ ? 0 : plannedLevel(sp, id);
+        boolean oc = !isQ && level >= JAOEsr.maxLevel();
         if (oc && storyPoints <= 0) return false;
         int p = price[s][u];
         Object bill = null;
         boolean withMaterials = false;
         Map<String, Integer> fromCargo = new TreeMap<>();
         if (materials) {
-            Object mb = JAOEsr.bill(id, p, true);
-            // ESR hands back a credits bill when the upgrade has no materials: only a bill with goods counts here
+            Object mb = isQ ? JAOEsr.qualityBill(p, true) : JAOEsr.bill(id, p, true);
+            // ESR hands back a credits bill when there are no materials: only a bill with goods counts here
             if (mb != null && !JAOEsr.billGoods(mb).isEmpty() && payable(mb, fromCargo)) { bill = mb; withMaterials = true; }
         }
         if (bill == null) {
             fromCargo.clear();
-            Object cb = JAOEsr.bill(id, p, false);
+            Object cb = isQ ? JAOEsr.qualityBill(p, false) : JAOEsr.bill(id, p, false);
             if (cb == null || !payable(cb, fromCargo)) return false;
             bill = cb;
         }
@@ -410,15 +542,28 @@ final class JAOUpgrades {
         spent += c;
         for (Map.Entry<String, Integer> e : goods.entrySet()) goodsTotal.merge(e.getKey(), e.getValue(), Integer::sum);
         for (Map.Entry<String, Integer> e : fromCargo.entrySet()) goodsCargo.merge(e.getKey(), e.getValue(), Integer::sum);
-        if (oc) { storyPoints--; spPlanned++; }
-        int n = perShip.merge(sp.member.getId(), 1, Integer::sum);
-        target.computeIfAbsent(sp.member.getId(), k -> new LinkedHashMap<>()).put(id, level + 1);
-        buys.add(new Buy(sp.member, id, level + 1, c, goods, withMaterials, oc));
-        // the ship's new base is the score with this level; this upgrade's next level is looked at again, and every
-        // gain on the ship after each RESCORE_EVERY levels
-        if (pickFor(sp).length == 0) base[s] += Math.max(0f, gain[s][u]);
+        boolean byGain = pickFor(sp).length == 0;
+        float g = byGain ? Math.max(0f, gain[s][u]) : 0f;
+        if (isQ) {
+            float from = q[s], to = nextQuality(s);
+            buys.add(new Buy(sp.member, id, 0, c, goods, withMaterials, false, from, to));
+            qualitySteps++;
+            q[s] = to;
+            // every level on the ship is worth more by the quality ratio; the next step is scored again
+            if (byGain && from > 0f) for (int i = 0; i < ids.length; i++) if (i != u && gain[s][i] > 0f) gain[s][i] *= to / from;
+        } else {
+            if (oc) { storyPoints--; spPlanned++; }
+            perShip.merge(sp.member.getId(), 1, Integer::sum);
+            target.computeIfAbsent(sp.member.getId(), k -> new LinkedHashMap<>()).put(id, level + 1);
+            buys.add(new Buy(sp.member, id, level + 1, c, goods, withMaterials, oc, 0f, 0f));
+            // a quality step is worth more by this level's gain x step / quality
+            if (byGain && qCell >= 0 && gain[s][qCell] >= 0f && q[s] > 0f) gain[s][qCell] += g * (nextQuality(s) - q[s]) / q[s];
+        }
+        // the ship's new base is the score with this purchase; its cell is looked at again, and every gain on the ship
+        // after each RESCORE_EVERY purchases
+        base[s] += g;
         gain[s][u] = Float.NaN;
-        if (n % RESCORE_EVERY == 0) {
+        if (++bought[s] % RESCORE_EVERY == 0) {
             Arrays.fill(gain[s], Float.NaN);
             baseDone[s] = false;
         }
@@ -432,26 +577,30 @@ final class JAOUpgrades {
 
     private void finish() {
         done = true;
-        for (JAOFleetPlan.ShipPlan s : ships) {
+        for (int i = 0; i < ships.size(); i++) {
+            JAOFleetPlan.ShipPlan s = ships.get(i);
             Map<String, Integer> t = target.get(s.member.getId());
-            if (t == null || t.isEmpty()) continue;
             List<String> parts = new ArrayList<>();
-            for (Map.Entry<String, Integer> e : t.entrySet()) parts.add(JAOEsr.upgradeName(e.getKey()) + " " + JAOEsr.level(s.member, e.getKey()) + " -> " + e.getValue());
-            lines.add(s.name + ": " + String.join(", ", parts));
+            if (t != null) for (Map.Entry<String, Integer> e : t.entrySet()) parts.add(JAOEsr.upgradeName(e.getKey()) + " " + JAOEsr.level(s.member, e.getKey()) + " -> " + e.getValue());
+            if (q[i] > q0[i] + 1e-4f) parts.add("hull quality " + pct(q0[i]) + " -> " + pct(q[i]));
+            if (parts.isEmpty()) continue;
+            lines.add(s.name + (role[i] == null || role[i] == JAORole.CIVILIAN ? "" : " (" + role[i].label + ")") + ": " + String.join(", ", parts));
         }
         if (buys.isEmpty()) {
             if (ships.isEmpty()) note = "no ship of a ticked type to upgrade";
             else if (credits <= 0 && !materials) note = "the credit limit has nothing left after the rest of the plan";
             else note = "no level worth its price that the credit limit can still pay, or every allowed level is bought";
         }
-        Global.getLogger(JAOUpgrades.class).info("Auto Outfitting: upgrade levels planned: " + buys.size() + " for " + Math.round(spent) + " credits"
+        Global.getLogger(JAOUpgrades.class).info("Auto Outfitting: upgrade levels planned: " + levels() + (qualitySteps > 0 ? " and " + qualitySteps + " hull quality steps" : "")
+                + " for " + Math.round(spent) + " credits"
                 + (goodsTotal.isEmpty() ? "" : " and " + goodsTotal) + (spPlanned > 0 ? " and " + spPlanned + " story points" : "") + ", order " + orderName(order)
+                + ", quality " + (qCell >= 0 ? "step " + qStep + " up to " + qCap : "not bought here")
                 + ", " + ships.size() + " ships, " + scored + " build scores"
                 + (lines.isEmpty() ? (note == null ? "" : " (" + note + ")") : ": " + String.join("; ", lines)));
     }
 
-    /** Levels this plan buys, for the panel. */
-    int levels() { return buys.size(); }
+    /** Levels this plan buys, for the panel (quality steps are counted apart). */
+    int levels() { return buys.size() - qualitySteps; }
 
     /** The commodities line for the panel ("12 Metals, 4 Heavy Machinery"), empty with none. */
     String goodsText() {
@@ -465,52 +614,65 @@ final class JAOUpgrades {
     }
 
     /**
-     * Buys the planned levels (after the refit and the repairs), each one checked again: the ship is still in the fleet
-     * and at the level the plan saw, the bill (the kind the plan chose) can be paid now, a materials bill leaves fleet
-     * cargo its supply reserve, and an overclock level has a story point above the reserve. A level that fails a check
-     * is not bought. Returns {levels bought, credits spent}.
+     * Buys the planned levels and quality steps (after the refit and the repairs), each one checked again: the ship is
+     * still in the fleet and at the level or quality the plan saw, the bill (the kind the plan chose) can be paid now, a
+     * materials bill leaves fleet cargo its supply reserve, and an overclock level has a story point above the reserve.
+     * A purchase that fails a check is not made. Returns {levels bought, credits spent, quality steps bought}.
      */
     float[] apply() {
-        float bought = 0f, spentNow = 0f;
-        if (buys.isEmpty()) return new float[]{0f, 0f};
+        float levelsNow = 0f, spentNow = 0f, steps = 0f;
+        if (buys.isEmpty()) return new float[]{0f, 0f, 0f};
         java.util.Set<String> inFleet = new java.util.HashSet<>();
         try {
             for (FleetMemberAPI m : Global.getSector().getPlayerFleet().getFleetData().getMembersListCopy()) inFleet.add(m.getId());
         } catch (Throwable t) {
-            return new float[]{0f, 0f};
+            return new float[]{0f, 0f, 0f};
         }
         com.fs.starfarer.api.characters.MutableCharacterStatsAPI ps = Global.getSector().getPlayerStats();
         for (Buy b : buys) {
             try {
                 if (!inFleet.contains(b.member.getId())) continue;
-                int now = JAOEsr.level(b.member, b.id);
-                if (now != b.level - 1) {
-                    Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + b.member.getShipName() + "'s " + b.id + " is at level " + now + ", not " + (b.level - 1) + "; level " + b.level + " not bought");
-                    continue;
+                String what = b.quality() ? "hull quality " + pct(b.qTo) : b.id + " level " + b.level;
+                int p;
+                Object bill;
+                if (b.quality()) {
+                    float now = JAOEsr.quality(b.member);
+                    if (Math.abs(now - b.qFrom) > 0.002f) {
+                        Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + b.member.getShipName() + "'s hull quality is " + now + ", not " + b.qFrom + "; " + what + " not bought");
+                        continue;
+                    }
+                    p = JAOEsr.qualityPrice(b.member, b.qFrom, b.qTo, market);
+                    bill = JAOEsr.qualityBill(p, b.materials);
+                } else {
+                    int now = JAOEsr.level(b.member, b.id);
+                    if (now != b.level - 1) {
+                        Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + b.member.getShipName() + "'s " + b.id + " is at level " + now + ", not " + (b.level - 1) + "; level " + b.level + " not bought");
+                        continue;
+                    }
+                    if (b.overclock && ps.getStoryPoints() - 1 < JAOSettings.smodReserve) {
+                        Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: no story point above the reserve for " + what + " on " + b.member.getShipName());
+                        continue;
+                    }
+                    p = JAOEsr.price(b.member, b.id, b.level, market);
+                    bill = JAOEsr.bill(b.id, p, b.materials);
                 }
-                if (b.overclock && ps.getStoryPoints() - 1 < JAOSettings.smodReserve) {
-                    Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: no story point above the reserve for " + b.id + " level " + b.level + " on " + b.member.getShipName());
-                    continue;
-                }
-                int p = JAOEsr.price(b.member, b.id, b.level, market);
-                Object bill = JAOEsr.bill(b.id, p, b.materials);
                 if (bill == null || !JAOEsr.canPay(bill, cargo, storage)) {
-                    Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: can't pay for " + b.id + " level " + b.level + " on " + b.member.getShipName() + " any more");
+                    Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: can't pay for " + what + " on " + b.member.getShipName() + " any more");
                     continue;
                 }
                 Integer supplies = JAOEsr.billGoods(bill).get(SUPPLIES);
                 if (supplies != null && supplies > 0) {
                     int inCargo = units(cargo, SUPPLIES), take = Math.min(supplies, inCargo);
                     if (take > 0 && inCargo - take < supplyReserve) {
-                        Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + b.id + " level " + b.level + " on " + b.member.getShipName() + " would take fleet cargo under " + Math.round(supplyReserve) + " supplies; not bought");
+                        Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + what + " on " + b.member.getShipName() + " would take fleet cargo under " + Math.round(supplyReserve) + " supplies; not bought");
                         continue;
                     }
                 }
                 float c0 = cargo.getCredits().get();
-                float value = JAOEsr.buyLevel(b.member, b.id, bill, cargo, storage);
+                float value = b.quality() ? JAOEsr.buyQuality(b.member, b.qTo, bill, cargo, storage) : JAOEsr.buyLevel(b.member, b.id, bill, cargo, storage);
                 if (value < 0f) continue;
                 spentNow += c0 - cargo.getCredits().get();
-                bought++;
+                if (b.quality()) steps++; else levelsNow++;
                 // ESR's bay charges the overclock point through the game's story option with no bonus XP
                 if (b.overclock) ps.spendStoryPoints(1, true, null, true, 0f, "Overclocked " + JAOEsr.upgradeName(b.id) + " on " + JAOOfficers.shipName(b.member)
                         + " (" + b.member.getHullSpec().getNameWithDesignationWithDashClass() + ")");
@@ -518,11 +680,12 @@ final class JAOUpgrades {
                 Global.getLogger(JAOUpgrades.class).error("Auto Outfitting: couldn't buy " + b.id + " on " + b.member.getShipName(), t);
             }
         }
-        Global.getLogger(JAOUpgrades.class).info("Auto Outfitting: upgrade levels bought: " + Math.round(bought) + " of " + buys.size() + " for " + Misc.getDGSCredits(spentNow));
-        return new float[]{bought, spentNow};
+        Global.getLogger(JAOUpgrades.class).info("Auto Outfitting: upgrade levels bought: " + Math.round(levelsNow) + " of " + levels()
+                + (qualitySteps > 0 ? ", hull quality steps: " + Math.round(steps) + " of " + qualitySteps : "") + " for " + Misc.getDGSCredits(spentNow));
+        return new float[]{levelsNow, spentNow, steps};
     }
 
-    /** ESR's hullmod again on every ship that got a level (after the refit screen saved its copy). */
+    /** ESR's hullmod again on every ship that got a level or a quality step (after the refit screen saved its copy). */
     void resync() {
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (Buy b : buys) if (seen.add(b.member.getId())) JAOEsr.sync(b.member);

@@ -1,5 +1,17 @@
 # Patch notes
 
+## 0.5.116 - 2026-12-09
+
+- Optimize fleet: Fixed the credit limit line leaving upgrade levels out of what the plan spends.
+- Extra System Reloaded: Added hull quality. "Improve hull quality" in the panel, on by default. A quality step is bought when it adds more to the build score per credit than the ship's next level. Works at a market with Heavy Industry or Orbital Works.
+- Extra System Reloaded: Added the setting Highest hull quality to buy (percent, 0 = ESR's cap).
+- Extra System Reloaded: Added upgrade weights: one list for all warships and one per role (Skirmisher, Flanker, Line, Anchor, Carrier, Battle carrier, Support, Phase, Missile boat, Brawler). A weight multiplies an upgrade's gain on that hull. 0 means never buy it.
+- Extra System Reloaded: Default weights: engines 1.25 on Skirmisher and Flanker, hangars 1.5 on Carrier and 1.25 on Battle carrier, defenses and systems 1.25 on Phase, magazines 1.25 on Missile boat, durability 1.25 on Anchor and Brawler.
+- Extra System Reloaded: A fleet upgrade (logistics, holds, sensors, conditioning) is scored on a warship when a weight list names it. Conditioning is named for Skirmisher by default.
+- Extra System Reloaded: "quality" works as an id in the warship and civilian upgrade lists.
+- Extra System Reloaded: The planned list shows each ship's role and its hull quality change.
+- Compatibility: Added support for Starsector 0.98.5a-RC10, where CoreUIAPI is a UI panel.
+
 ## 0.5.115 - 2026-12-09
 
 - Extra System Reloaded: Fixed ships kept on their loadout (the refit screen's ship on a stock loadout, no_autofit hulls) getting no upgrade levels. Locked and mothballed ships get none.

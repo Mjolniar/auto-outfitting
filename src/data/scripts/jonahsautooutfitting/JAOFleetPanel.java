@@ -34,7 +34,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     boolean failed;
     ButtonAPI apply, storageBox, storedBox, legalBox, blackBox, smodsBox, changeBox, officersBox, augmentsBox;
     /** 0.5.114: ESR upgrade levels (JAOUpgrades): the box, materials, overclock and one box per ship type. */
-    ButtonAPI upgradesBox, upMaterialsBox, upOverclockBox;
+    ButtonAPI upgradesBox, upMaterialsBox, upOverclockBox, upQualityBox;
     ButtonAPI[] upTypeBoxes;
     static final String[] UP_IDS = {"upF", "upD", "upC", "upK", "upV"};
     static final String[] UP_KEYS = {JAOUpgrades.TYPE_FRIGATES, JAOUpgrades.TYPE_DESTROYERS, JAOUpgrades.TYPE_CRUISERS, JAOUpgrades.TYPE_CAPITALS, JAOUpgrades.TYPE_CIVILIAN};
@@ -255,6 +255,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         upgradesBox = null;
         upMaterialsBox = null;
         upOverclockBox = null;
+        upQualityBox = null;
         upTypeBoxes = null;
         if (JAOEsr.present() && JAOEsr.upgrades()) {
             t.addSectionHeading("Extra Systems upgrades", Alignment.MID, 10f);
@@ -265,7 +266,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
                     + "The order is " + JAOUpgrades.orderName(JAOSettings.esrOrder) + ". "
                     + (JAOSettings.esrPick.length > 0 ? "You've listed the upgrades to buy in the settings, so warships only get those, first one first. "
                     : "On a warship the level that adds the most to its build score per credit goes first, and it has to add " + JAOSMods.pct(JAOSettings.esrMinGain)
-                    + " per 10,000 credits (Minimum gain per upgrade level in the settings). ")
+                    + " per 10,000 credits (Minimum gain per upgrade level in the settings). The upgrade weights in the settings lean each hull toward its role, like Hangars on a carrier. ")
                     + (ownCaps ? "Levels stop at your caps in the settings. " : "Levels stop at " + cap + " (ESR's maximum). ")
                     + "This only works at a friendly market with a spaceport."), 0f, g);
             t.addPara(esc("These ship types get levels (civilian ships get " + (JAOSettings.esrCivilianPick.length > 0 ? String.join(", then ", JAOSettings.esrCivilianPick)
@@ -277,6 +278,10 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             upMaterialsBox = box(t, "Pay with materials first", "upMaterials", JAOUpgrades.materials());
             t.addPara(esc("ESR's materials price takes no credits, just goods worth 60 percent of the credit price: metals, heavy machinery, rare metals, volatiles, supplies and the like, from your cargo first and then storage here. "
                     + "A level gets paid that way while the goods are there, and in credits once they aren't. Your fleet keeps " + Math.round(JAOUpgrades.SUPPLY_DAYS) + " days of supplies in cargo."), 0f, g);
+            upQualityBox = box(t, "Improve hull quality", "upQuality", JAOUpgrades.qualityOn());
+            t.addPara(esc("Hull quality multiplies every upgrade level on a ship. A quality step gets bought when it adds more per credit than the ship's next level"
+                    + (JAOSettings.esrQualityMax > 0 ? ", up to " + JAOSettings.esrQualityMax + " percent (Highest hull quality to buy in the settings)" : "")
+                    + ". ESR only sells it at a market with Heavy Industry or Orbital Works."), 0f, g);
             upOverclockBox = box(t, "Overclock with story points", "upOverclock", JAOUpgrades.overclock());
             t.addPara(esc("Levels past ESR's maximum (" + JAOEsr.maxLevel() + ") cost a story point each on top of the price, from what the s-mods leave above the "
                     + JAOSettings.smodReserve + " kept."), 0f, g);
@@ -358,7 +363,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             else list.addPara(job.shops.isEmpty() ? "Shops: none here will sell to you." : "Shops: nothing worth its price.", 2f, g);
         }
         if (job.creditLimit > 0f) list.addPara("Credit limit: %s, and the plan spends %s.", 2f, h,
-                Misc.getDGSCredits(job.creditLimit), Misc.getDGSCredits((float) (job.buyTotal + job.changeTotal)));
+                Misc.getDGSCredits(job.creditLimit), Misc.getDGSCredits((float) (job.buyTotal + job.changeTotal + (job.upgrades == null ? 0 : job.upgrades.spent))));
         int sp = Global.getSector().getPlayerStats().getStoryPoints();
         if (!job.smods) list.addPara("S-mods: none built (Build in s-mods is off).", 2f, g);
         else if (job.storyPoints > 0) list.addPara("S-mods: %s to build in, one story point each (you have %s, keeping %s" + (JAOSettings.smodFleetMax > 0 ? ", at most " + JAOSettings.smodFleetMax + " per Optimize fleet" : "") + ").", 2f, h,
@@ -424,10 +429,10 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             list.addPara("Augments: they only move at a friendly market with a spaceport (Extra Systems bay).", 2f, g);
         }
         if (job.upgrades != null) {
-            int n = job.upgradeLevels();
+            int n = job.upgradeLevels(), steps = job.upgrades.qualitySteps;
             if (n > 0) {
                 String goods = job.upgrades.goodsText();
-                list.addPara(esc("Upgrade levels: " + n + " for " + Misc.getDGSCredits((float) job.upgrades.spent) + (goods.isEmpty() ? "" : " and " + goods)
+                list.addPara(esc("Upgrade levels: " + job.upgrades.levels() + (steps > 0 ? " and " + steps + " hull quality step" + (steps == 1 ? "" : "s") : "") + " for " + Misc.getDGSCredits((float) job.upgrades.spent) + (goods.isEmpty() ? "" : " and " + goods)
                         + (job.upgrades.spPlanned > 0 ? " and " + job.upgrades.spPlanned + " story point" + (job.upgrades.spPlanned > 1 ? "s" : "") : "") + "."), 2f, h);
             } else list.addPara(esc("Upgrade levels: none this time (" + (job.upgrades.note == null ? "nothing to buy" : job.upgrades.note) + ")."), 2f, g);
         } else if (job.upgradesAway) {
@@ -564,6 +569,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             else if ("upgrades".equals(id) && upgradesBox != null) JAOFleetOptions.set(JAOUpgrades.BUY, upgradesBox.isChecked());
             else if ("upMaterials".equals(id) && upMaterialsBox != null) JAOFleetOptions.set(JAOUpgrades.MATERIALS, upMaterialsBox.isChecked());
             else if ("upOverclock".equals(id) && upOverclockBox != null) JAOFleetOptions.set(JAOUpgrades.OVERCLOCK, upOverclockBox.isChecked());
+            else if ("upQuality".equals(id) && upQualityBox != null) JAOFleetOptions.set(JAOUpgrades.QUALITY_ON, upQualityBox.isChecked());
             else if (upTypeBoxes != null && java.util.Arrays.asList(UP_IDS).contains(id)) {
                 int i = java.util.Arrays.asList(UP_IDS).indexOf(id);
                 JAOFleetOptions.set(UP_KEYS[i], upTypeBoxes[i].isChecked());

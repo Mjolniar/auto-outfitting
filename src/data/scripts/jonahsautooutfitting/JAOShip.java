@@ -62,6 +62,7 @@ final class JAOShip implements JAOSearch.World {
     /** ESR upgrade levels (0.5.114) the plan buys for this ship, id -> level (null: its own). */
     private java.util.Map<String, Integer> esrLevels;
     private FleetMemberAPI esrMember;
+    private float esrQuality;
     private boolean esrRead;
     /** Hullmods treated as s-mods (0 OP, s-mod effects); set by the s-mod planner. Original perma mods stay as they are. */
     Set<String> smods = new java.util.LinkedHashSet<>();
@@ -778,6 +779,7 @@ final class JAOShip implements JAOSearch.World {
                 esrWant = plan != null ? plan : esrNow;
                 // 0.5.114: the levels Optimize fleet plans to buy for this ship
                 esrLevels = delegate instanceof JAOFleetPlan.PlanDelegate ? ((JAOFleetPlan.PlanDelegate) delegate).upgrades : null;
+                esrQuality = delegate instanceof JAOFleetPlan.PlanDelegate ? ((JAOFleetPlan.PlanDelegate) delegate).upgradeQuality : 0f;
                 esrMember = real;
             }
         }
@@ -786,7 +788,7 @@ final class JAOShip implements JAOSearch.World {
             try { JAOEsr.applyStats(st, esrNow, esrWant); } catch (Throwable ignored) { }
         }
         if (esrLevels != null && !esrLevels.isEmpty()) {
-            try { JAOEsr.applyLevels(st, hull.getHullSize(), esrMember, esrLevels); } catch (Throwable ignored) { }
+            try { JAOEsr.applyLevels(st, hull.getHullSize(), esrMember, esrLevels, esrQuality); } catch (Throwable ignored) { }
         }
     }
 
