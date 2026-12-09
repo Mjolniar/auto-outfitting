@@ -51,9 +51,14 @@ final class JAOEsr {
 
     /** ESR's hullmod id (ExtraSystemsHullmod.ID): the modifier source its level effects use on a ship's stats. */
     static final String HULLMOD = "esro_extra_systems";
-    /** ESR 1.0.0's upgrade ids, combat ones first (Upgrade.Category COMBAT), then the fleet ones. */
-    static final String[] UPGRADE_IDS = {"durability", "weapons", "targeting", "magazines", "flux_grid", "defenses", "engines", "systems", "hangars",
-            "logistics", "holds", "sensors", "conditioning"};
+    /**
+     * The upgrade ids, read from ESR's Upgrade enum when its calls are reached (a later ESR's new upgrades come along).
+     * ESR 1.0.0: durability, weapons, targeting, magazines, flux_grid, defenses, engines, systems, hangars (COMBAT), then
+     * logistics, holds, sensors, conditioning (FLEET).
+     */
+    private static String[] upgradeIds = new String[0];
+
+    static String[] upgradeIds() { return upgrades() ? upgradeIds : new String[0]; }
     private static boolean upTried, upOk;
     private static MethodHandle upById, upName, upCategory, upCostWeight, upMaterials, upAppliesTo, upApply, dataGetLevel, dataSetLevel,
             dataGetPaid, dataSetPaid, dataAddInvested, dataGetQuality, dataStartingQuality, setMaxLevel, setOverclockLevels, setStrength, setCostMult,
@@ -250,7 +255,14 @@ final class JAOEsr {
                 if ("MATERIALS".equals(n)) methodMaterials = m;
             }
             if (methodCredits == null || methodMaterials == null) throw new IllegalStateException("Payment.Method has no CREDITS or MATERIALS");
-            for (String id : UPGRADE_IDS) if (upById.invoke(id) == null) throw new IllegalStateException("no upgrade " + id);
+            MethodHandle upId = l.findVirtual(up, "getId", MethodType.methodType(String.class));
+            List<String> ids = new java.util.ArrayList<>();
+            for (Object u : up.getEnumConstants()) {
+                String id = (String) upId.invoke(u);
+                if (id != null && !id.isEmpty() && upById.invoke(id) == u) ids.add(id);
+            }
+            if (ids.isEmpty()) throw new IllegalStateException("Upgrade has no entries");
+            upgradeIds = ids.toArray(new String[0]);
             upOk = true;
             Global.getLogger(JAOEsr.class).info("Auto Outfitting: Extra System Reloaded upgrade levels are reachable; Optimize fleet can buy them");
         } catch (Throwable t) {
@@ -306,7 +318,11 @@ final class JAOEsr {
         } catch (Throwable t) { return Integer.MAX_VALUE; }
     }
 
-    /** ESR's bill for one level at this price: credits only, or ESR's materials method (part of it in commodities). Null when it can't be made. */
+    /**
+     * ESR's bill for one level at this price: credits only, or ESR's materials method (Payment.bill MATERIALS: no credits,
+     * commodities worth 60% of the price split by the upgrade's material weights; an upgrade with no materials gets the
+     * credits bill). Null when it can't be made.
+     */
     static Object bill(String id, int price, boolean materials) {
         try {
             Object u = upById.invoke(id);
@@ -329,7 +345,7 @@ final class JAOEsr {
     }
 
     /**
-     * Buys one level the way ESR's bay does: pays the bill (credits, and commodities from cargo then storage with the
+     * Buys one level the way ESR's bay does: pays the bill (credits, or commodities from cargo then storage with the
      * materials method), then records the level, what was paid and the investment, and syncs ESR's hullmod. Returns the
      * bill's value, or -1 when nothing was paid (the level is unchanged then).
      */
@@ -359,7 +375,7 @@ final class JAOEsr {
     /**
      * The test ship at these upgrade levels (id -> level): ESR's hullmod has already applied the ship's own levels under
      * its modifier id, so applying each planned level under the same id replaces them (MutableStat keeps one entry per
-     * source). Only levels above the ship's own are passed in.
+     * source). Every level the plan gives the ship is passed in, its own included.
      */
     static void applyLevels(MutableShipStatsAPI st, ShipAPI.HullSize size, FleetMemberAPI m, java.util.Map<String, Integer> levels) {
         if (levels == null || levels.isEmpty() || !upgrades()) return;

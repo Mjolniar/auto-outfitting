@@ -48,9 +48,10 @@
 	"jao_esrMaxCruiser":0,
 	"jao_esrMaxCapital":0,
 	"jao_esrPerShip":0,              # most levels one ship gets per Optimize fleet (0 = no limit)
-	"jao_esrMinGain":0.005,          # a level must add this build score share per 10,000 credits (0 = any gain)
-	"jao_esrPick":"",                # upgrade ids to buy in order, e.g. "weapons, flux_grid" (empty = by gain per credit)
+	"jao_esrMinGainPct":0.1,         # percent of build score a level must add per 10,000 credits (0 = any gain)
+	"jao_esrPick":"",                # warships: upgrade ids to buy in order, e.g. "weapons, flux_grid" (empty = by gain per credit)
 	"jao_esrSkip":"",                # upgrade ids never bought (ignored with jao_esrPick set)
+	"jao_esrCivilianPick":"logistics, holds",   # civilian ships: upgrade ids to buy in order (empty = none)
 
 	# fleet production order (the Order weapons for fleet button on the refit screen, false hides only that button)
 	"jao_productionButton":true,

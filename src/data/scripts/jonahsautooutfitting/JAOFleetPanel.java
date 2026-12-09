@@ -260,20 +260,23 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             t.addSectionHeading("Extra Systems upgrades", Alignment.MID, 10f);
             upgradesBox = box(t, "Buy upgrade levels", "upgrades", JAOUpgrades.buy());
             int cap = JAOUpgrades.cap(null, JAOUpgrades.overclock());
+            boolean ownCaps = JAOSettings.esrMaxLevel > 0 || JAOSettings.esrMaxFrigate + JAOSettings.esrMaxDestroyer + JAOSettings.esrMaxCruiser + JAOSettings.esrMaxCapital > 0;
             t.addPara(esc("Once everything else is planned, whatever's left of the credit limit buys Extra Systems upgrade levels at ESR's prices here. "
-                    + "Ships go " + JAOUpgrades.orderName(JAOSettings.esrOrder) + ", and on each ship the level that adds the most to its build score per credit goes first. "
-                    + "A level has to add " + JAOSMods.pct(JAOSettings.esrMinGain) + " per 10,000 credits (Minimum gain per upgrade level in the settings). "
-                    + "Levels stop at " + cap + (JAOSettings.esrMaxLevel > 0 || JAOSettings.esrMaxFrigate + JAOSettings.esrMaxDestroyer + JAOSettings.esrMaxCruiser + JAOSettings.esrMaxCapital > 0
-                    ? " (your caps in the settings)" : " (ESR's maximum)") + ". "
-                    + (JAOSettings.esrPick.length > 0 ? "You've listed the upgrades to buy, so only those get bought, first one first. " : "")
+                    + "The order is " + JAOUpgrades.orderName(JAOSettings.esrOrder) + ". "
+                    + (JAOSettings.esrPick.length > 0 ? "You've listed the upgrades to buy in the settings, so warships only get those, first one first. "
+                    : "On a warship the level that adds the most to its build score per credit goes first, and it has to add " + JAOSMods.pct(JAOSettings.esrMinGain)
+                    + " per 10,000 credits (Minimum gain per upgrade level in the settings). ")
+                    + (ownCaps ? "Levels stop at your caps in the settings. " : "Levels stop at " + cap + " (ESR's maximum). ")
                     + "This only works at a friendly market with a spaceport."), 0f, g);
-            t.addPara("These ship types get levels:", 4f, g);
+            t.addPara(esc("These ship types get levels (civilian ships get " + (JAOSettings.esrCivilianPick.length > 0 ? String.join(", then ", JAOSettings.esrCivilianPick)
+                    : "nothing, since Upgrades for civilian ships is empty in the settings") + "):"), 4f, g);
             boolean[] uon = {JAOUpgrades.typeOn(com.fs.starfarer.api.combat.ShipAPI.HullSize.FRIGATE, false), JAOUpgrades.typeOn(com.fs.starfarer.api.combat.ShipAPI.HullSize.DESTROYER, false),
                     JAOUpgrades.typeOn(com.fs.starfarer.api.combat.ShipAPI.HullSize.CRUISER, false), JAOUpgrades.typeOn(com.fs.starfarer.api.combat.ShipAPI.HullSize.CAPITAL_SHIP, false),
                     JAOUpgrades.typeOn(null, true)};
             upTypeBoxes = typeRow(t, UP_IDS, uon);
-            upMaterialsBox = box(t, "Pay with materials too", "upMaterials", JAOUpgrades.materials());
-            t.addPara("ESR's materials price: part of each level is paid in metals, machinery, rare metals, supplies, volatiles and the like from your cargo and storage here, the rest in credits.", 0f, g);
+            upMaterialsBox = box(t, "Pay with materials first", "upMaterials", JAOUpgrades.materials());
+            t.addPara(esc("ESR's materials price takes no credits, just goods worth 60 percent of the credit price: metals, heavy machinery, rare metals, volatiles, supplies and the like, from your cargo first and then storage here. "
+                    + "A level gets paid that way while the goods are there, and in credits once they aren't. Your fleet keeps " + Math.round(JAOUpgrades.SUPPLY_DAYS) + " days of supplies in cargo."), 0f, g);
             upOverclockBox = box(t, "Overclock with story points", "upOverclock", JAOUpgrades.overclock());
             t.addPara(esc("Levels past ESR's maximum (" + JAOEsr.maxLevel() + ") cost a story point each on top of the price, from what the s-mods leave above the "
                     + JAOSettings.smodReserve + " kept."), 0f, g);

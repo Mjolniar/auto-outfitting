@@ -354,7 +354,6 @@ final class JAOFleetApply {
                 upgrades.buys.clear();
                 upgrades.lines.clear();
                 upgrades.target.clear();
-                fleet.upgradePlan.clear();
             }
         }
         return true;

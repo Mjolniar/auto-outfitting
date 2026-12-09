@@ -95,8 +95,6 @@ final class JAOFleetPlan {
     final Map<String, com.fs.starfarer.api.characters.PersonAPI> captains = new HashMap<>();
     /** ESR augment placement (0.5.52): member id -> the augments the plan fits it with (only ships whose set changes). */
     final Map<String, java.util.Set<String>> augmentPlan = new HashMap<>();
-    /** ESR upgrade levels (0.5.114): member id -> upgrade id -> the level the plan buys (only upgrades that change). */
-    final Map<String, Map<String, Integer>> upgradePlan = new HashMap<>();
     int pass, index, changedThisPass, storyPoints, failed;
     /**
      * Optimize fleet (0.5.57): the stock has shop entries (buying), s-mod changes for credits are open here and ticked
@@ -685,7 +683,6 @@ final class JAOFleetPlan {
         d.tradeMode = tradeMode;
         if (captains.containsKey(member.getId())) { d.captainSet = true; d.captain = captains.get(member.getId()); }
         if (augmentPlan.containsKey(member.getId())) d.augments = augmentPlan.get(member.getId());
-        if (upgradePlan.containsKey(member.getId())) d.upgrades = upgradePlan.get(member.getId());
         return d;
     }
 

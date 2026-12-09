@@ -30,8 +30,9 @@ public class JAOSettings {
      * order (empty: by gain) and the ones never bought.
      */
     public static int esrOrder, esrMaxLevel, esrMaxFrigate, esrMaxDestroyer, esrMaxCruiser, esrMaxCapital, esrPerShip;
-    public static float esrMinGain = 0.005f;
-    public static String[] esrPick = new String[0], esrSkip = new String[0];
+    /** Gain share a level must add per 10,000 credits (the setting is in percent: 0.1 = 0.001). */
+    public static float esrMinGain = 0.001f;
+    public static String[] esrPick = new String[0], esrSkip = new String[0], esrCivilianPick = {"logistics", "holds"};
     /** Optimize fleet's "Change s-mods with credits" (0.5.57): gain one s-mod change must add (scaled by ship size). */
     public static float smodChangeMinGain = 0.1f;
     /** AI Tweaks' Custom AI on every cruiser and capital (0.5.64, user 11/17). */
@@ -116,9 +117,10 @@ public class JAOSettings {
         esrMaxCruiser = clamp(integer("jao_esrMaxCruiser", 0), 0, 30);
         esrMaxCapital = clamp(integer("jao_esrMaxCapital", 0), 0, 30);
         esrPerShip = clamp(integer("jao_esrPerShip", 0), 0, 100);
-        esrMinGain = clamp(dbl("jao_esrMinGain", 0.005f), 0f, 0.1f);
+        esrMinGain = clamp(dbl("jao_esrMinGainPct", 0.1f), 0f, 10f) / 100f;
         esrPick = ids(string("jao_esrPick", ""));
         esrSkip = ids(string("jao_esrSkip", ""));
+        esrCivilianPick = ids(string("jao_esrCivilianPick", "logistics, holds"));
         customAi = bool("jao_customAi", true);
         debug = bool("jao_debug", false);
         refundSmods = bool("jao_debugRefundSmods", false);
@@ -167,7 +169,7 @@ public class JAOSettings {
                 + ")"
                 + (customAi ? ", Custom AI on capitals" : "")
                 + ", ESR levels: order " + esrOrder + ", cap " + esrMaxLevel + " (" + esrMaxFrigate + "/" + esrMaxDestroyer + "/" + esrMaxCruiser + "/" + esrMaxCapital + "), per ship " + esrPerShip
-                + ", min gain " + esrMinGain + (esrPick.length > 0 ? ", pick " + java.util.Arrays.toString(esrPick) : "") + (esrSkip.length > 0 ? ", skip " + java.util.Arrays.toString(esrSkip) : "")
+                + ", min gain " + esrMinGain + (esrPick.length > 0 ? ", pick " + java.util.Arrays.toString(esrPick) : "") + (esrSkip.length > 0 ? ", skip " + java.util.Arrays.toString(esrSkip) : "") + ", civilian " + java.util.Arrays.toString(esrCivilianPick)
                 + (debug ? ", debug log" : "");
     }
 }
