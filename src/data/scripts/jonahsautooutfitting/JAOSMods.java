@@ -244,8 +244,47 @@ final class JAOSMods {
         return o;
     }
 
+    /**
+     * 0.5.123: the fit this planner made with no new s-mods (asIs() ran it; one search otherwise).
+     */
+    JAOSearch fit() {
+        JAOSearch b = baseFit(new LinkedHashSet<>());
+        world.setSMods(new LinkedHashSet<>());
+        return b;
+    }
+
+    /** Screens run by quick() (log, offline checks). */
+    int quickRun;
+
+    /**
+     * 0.5.123: a screen for Optimize fleet's s-mod changes. This planner's ship is the ship without the s-mod "off";
+     * "from" is the fit of the ship as it is. The best score of from's weapons on this ship with no new s-mod and with
+     * each of "ons" as the new one (hullmods, vents and capacitors re-chosen, as the screen of a plan does). No weapon
+     * search: a change whose screen is far under the gain it needs gets no full search (JAOOptimizer.planSmodChanges).
+     */
+    float quick(JAOSearch from, String off, List<String> ons) {
+        Set<String> none = new LinkedHashSet<>();
+        Set<String> fromMods = without(from.mods, off);
+        float best = screened(from, none, off);
+        quickRun++;
+        for (String m : ons) {
+            world.setSMods(none);
+            if (!world.canAddSMod(m, without(fromMods, m))) continue;
+            if (world.smodDrawback(m, without(fromMods, m)) != null) continue;
+            Set<String> s = new LinkedHashSet<>();
+            s.add(m);
+            best = Math.max(best, screened(from, s, off));
+            quickRun++;
+        }
+        world.setSMods(none);
+        return best;
+    }
+
     /** The base fit's weapons, with hullmods and flux re-chosen for these s-mods. */
-    private float screened(JAOSearch baseFit, Set<String> s) {
+    private float screened(JAOSearch baseFit, Set<String> s) { return screened(baseFit, s, null); }
+
+    /** 0.5.123: without: a hullmod of baseFit that this planner's ship doesn't have (the s-mod a change takes off). */
+    private float screened(JAOSearch baseFit, Set<String> s, String without) {
         world.setSMods(s);
         Set<String> k = new LinkedHashSet<>(keep);
         k.addAll(s);
@@ -260,7 +299,7 @@ final class JAOSMods {
         List<String> cands = new ArrayList<>(modCands);
         cands.removeAll(s);
         JAOSearch js = new JAOSearch(world, params, fixed, new LinkedHashMap<>(), cands, k);
-        for (String m : baseFit.mods) if (!k.contains(m)) js.mods.add(m);
+        for (String m : baseFit.mods) if (!k.contains(m) && !m.equals(without)) js.mods.add(m);
         js.addMods();
         js.removeMods();
         return js.objective();

@@ -1,5 +1,10 @@
 # Patch notes
 
+## 0.5.123 - 2026-12-10
+
+- Optimize fleet: Faster planning for ships whose s-mod slots are full. An s-mod change for credits is screened with the ship's current weapons first, and gets a full search when the screen shows at least half of the gain a change needs.
+- Log: A ship's fit line lists its s-mod work: time, searches and screens.
+
 ## 0.5.122 - 2026-12-09
 
 - Starship Legends: Optimize fleet answers a ship's open trait suggestion. It takes the offered trait when that trait is worth more to the ship, and otherwise disregards the suggestion.

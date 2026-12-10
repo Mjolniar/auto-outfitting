@@ -162,7 +162,8 @@ class JAOOptimizer {
         if (!module && planning && fullPlan && changeSmods) {
             try {
                 if (dropShrouded()) dropShroudedSmods(current, null);
-                planSmodChanges(hull, slotsOf, stock);
+                long c0 = System.nanoTime();
+                try { planSmodChanges(hull, slotsOf, stock); } finally { smodNanos += System.nanoTime() - c0; }
             } catch (Throwable t) {
                 if (t instanceof JAOCoop.Cancelled) throw (JAOCoop.Cancelled) t;
                 // changes already made to the plan stay with their records; no more are tried
@@ -254,7 +255,11 @@ class JAOOptimizer {
                     final Set<String> keepNow = new LinkedHashSet<>(keepMods);
                     every.removeIf(id -> !availNow.contains(id) && !allowedHere(id, keepNow));
                 }
+long s0 = System.nanoTime();
                 JAOSMods.Plan plan = sm.plan(available, every);
+                smodNanos += System.nanoTime() - s0;
+                smodSearches += sm.fullsRun;
+                smodScreens += sm.screensRun;
                 smodPlan = plan;
                 smods.addAll(plan.mods);
                 // 0.5.66: an s-mod the hull's script would delete with the s-mods it ends up with (jao_rules smod_lost)
@@ -922,6 +927,15 @@ class JAOOptimizer {
      * has, and the price fits the credits left. S-mods built in with credits this run aren't removed again, and removed
      * ones don't come back. Built-in s-mods never change.
      */
+    /**
+     * 0.5.123: share of the gain an s-mod change needs that its screen must show before it gets a full search (0: every
+     * change is searched, as before 0.5.123).
+     */
+    static float CHANGE_SCREEN = 0.5f;
+    /** 0.5.123: s-mod work of this fit for the log: time, full searches, screens, changes screened and skipped by the screen. */
+    long smodNanos;
+    int smodSearches, smodScreens, changesScreened, changesSkipped;
+
     private void planSmodChanges(ShipHullSpecAPI hull, Supplier<List<JAOSearch.Slot>> slotsOf, Map<String, Integer> stock) {
         if (changePrice <= 0f) return;
         // 0.5.73: no s-mod changes on a class with s-mods turned off
@@ -951,8 +965,12 @@ class JAOOptimizer {
             if (removable.isEmpty() || current.getSMods().size() < full || changeCost + changePrice > changeCredits) return;
             Set<String> keep = new LinkedHashSet<>(current.getNonBuiltInHullmods());
             JAOShip asIsWorld = new JAOShip(current, delegate, plugin.stats(), hullOp - current.computeOPCost(plugin.stats()), maxV, maxC);
-            float asIs = new JAOSMods(asIsWorld, p, slotsOf, stock, hullmodCandidates(keep), keep, 1).asIs();
+            JAOSMods asIsPlan = new JAOSMods(asIsWorld, p, slotsOf, stock, hullmodCandidates(keep), keep, 1);
+            float asIs = asIsPlan.asIs();
+            smodSearches += asIsPlan.fullsRun;
             if (asIs <= 0f) return;
+            // 0.5.123: the fit as it is, for the screen of each change below
+            JAOSearch asIsFit = CHANGE_SCREEN > 0f ? asIsPlan.fit() : null;
             String bestOff = null, bestOn = null;
             float bestScore = asIs * (1f + need);
             for (String off : removable) {
@@ -976,9 +994,20 @@ class JAOOptimizer {
                 // with a new s-mod the change costs two (one off, one on); without, one. 0.5.60: a new one only while the
                 // ship is at or under its size cap (s-mods already on count, as the setting says)
                 boolean canBuy = changeCost + 2f * changePrice <= changeCredits && current.getSMods().size() <= full;
+                // 0.5.123 (log 12/09: a carrier with 6 s-mods took 36 to 41 s here, 4 searches for each s-mod, and
+                // changed nothing): the change is screened first with the weapons the ship's fit has now. A screen
+                // under CHANGE_SCREEN of the gain a change needs gets no search.
+                if (asIsFit != null) {
+                    float q = sm.quick(asIsFit, off, canBuy ? ons : new ArrayList<String>());
+                    smodScreens += sm.quickRun;
+                    changesScreened++;
+                    if (q < asIs + (bestScore - asIs) * CHANGE_SCREEN) { changesSkipped++; continue; }
+                }
                 JAOSMods.Pick pick = canBuy ? sm.best(ons) : null;
                 String on = pick != null && !pick.mods.isEmpty() ? pick.mods.get(0) : null;
                 float score = pick != null ? pick.score : sm.asIs();
+                smodSearches += sm.fullsRun;
+                smodScreens += sm.screensRun;
                 if (score > bestScore) { bestScore = score; bestOff = off; bestOn = on; }
             }
             if (bestOff == null) return;
@@ -992,6 +1021,13 @@ class JAOOptimizer {
             changeNotes.add("s-mod change: " + JAOSMods.name(bestOff) + (bestOn != null ? " to " + JAOSMods.name(bestOn) : " removed")
                     + " (+" + JAOSMods.pct(bestScore / asIs - 1f) + ", " + Misc.getDGSCredits((float) cost) + ")");
         }
+    }
+
+    /** 0.5.123: the s-mod work of this fit for its log line ("" without any). */
+    String smodWork() {
+        if (smodSearches == 0 && smodScreens == 0) return "";
+        return " (s-mods " + smodNanos / 1_000_000L + " ms: " + smodSearches + " searches, " + smodScreens + " screens"
+                + (changesScreened > 0 ? ", " + changesSkipped + " of " + changesScreened + " changes stopped at the screen" : "") + ")";
     }
 
     /** In an Optimize fleet plan, whether the per-run cap (not the player's story points) is what's left at 0. */
@@ -1952,7 +1988,7 @@ class JAOOptimizer {
         JAOModel.evaluate(JAOModel.withFlux(s.fitShip(), vc[0], vc[1]), s.fits(), p, b);
         StringBuilder sb = new StringBuilder("Auto Outfitting: ").append(current.getHullSpec().getHullId())
                 .append(module ? " (module)" : "").append(' ').append(p.role != null ? p.role.label + "/" : "").append(st.label).append(" in ").append(ms).append(" ms, ")
-                .append(s.evaluations).append(" evaluations; ");
+                .append(s.evaluations).append(" evaluations").append(smodWork()).append("; ");
         for (JAOSearch.Slot slot : s.slots) {
             JAOSearch.Cand c = slot.fixed != null ? slot.fixed : slot.pick;
             sb.append(slot.id).append('=').append(c == null ? "-" : c.w.id).append(slot.fixed != null ? "(kept)" : "").append(' ');
