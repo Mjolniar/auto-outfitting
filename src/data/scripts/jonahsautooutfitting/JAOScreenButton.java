@@ -106,9 +106,11 @@ public class JAOScreenButton implements EveryFrameScript {
         // Without those cells, each button goes wherever there's room.
         boolean two = false;
         float[] at = null;
+        String stackBlocker = null;
         if (autofit != null && order) {
             float[] stack = {autofit[0] + autofit[2] + 3f, autofit[1] - h - 3f};
             if (spot(rect(refit), leaves, null, null, w, 2f * h + 3f, stack) != null) { at = stack; two = true; }
+            else stackBlocker = lastBlocker;
         }
         if (at == null) at = spot(rect(refit), leaves, op, autofit, w, h);
         if (at == null) {
@@ -138,6 +140,7 @@ public class JAOScreenButton implements EveryFrameScript {
                 if (spot(rect(refit), leaves, null, null, w, h, c, ours) != null) { atAna = c; break; }
             }
         }
+        String colBlocker = two && atAna == null ? lastBlocker : null;
         if (atAna == null) atAna = spot(rect(refit), leaves, op, autofit, w, h, null, ours);
         if (atAna != null) {
             button3 = single(w, h, ANALYSE, "Fleet analysis");
@@ -162,8 +165,10 @@ public class JAOScreenButton implements EveryFrameScript {
             placements++;
             LOG.info(TAG + (two ? "(with Optimize fleet under it) " : "") + "placed at " + box(ours.get(0))
                     + (two ? "" : atOpt != null ? ", Optimize fleet at " + box(new float[]{atOpt[0], atOpt[1], w, h}) : ", Optimize fleet: no room")
+                    + (stackBlocker != null ? ", the two-button spot is taken by " + stackBlocker : "")
                     + (atAna != null ? ", Fleet analysis at " + box(new float[]{atAna[0], atAna[1], w, h}) : ", Fleet analysis only in the Optimize fleet panel")
                     + (atLock != null ? ", Lock at " + box(new float[]{atLock[0], atLock[1], w, h}) : ", Lock: no room")
+                    + (colBlocker != null ? ", the column right of it is taken by " + colBlocker : "")
                     + " in " + refit.getClass().getName() + " " + box(rect(refit))
                     + "; OP readout " + box(op) + ", Autofit button " + box(autofit) + ", screen " + Math.round(screen(true)) + "x"
                     + Math.round(screen(false)) + "; buttons " + buttons(leaves));
@@ -217,14 +222,20 @@ public class JAOScreenButton implements EveryFrameScript {
 
     /** As above, also keeping clear of extra rectangles (x, y, w, h: our own buttons already placed). */
     static float[] spot(float[] panel, List<UIComponentAPI> leaves, float[] op, float[] autofit, float w, float h, float[] only, List<float[]> extra) {
-        List<float[]> taken = new ArrayList<>();
-        if (extra != null) taken.addAll(extra);
+        List<float[]> taken = new ArrayList<>(), marks = new ArrayList<>();
+        List<UIComponentAPI> takenBy = new ArrayList<>();
+        if (extra != null) for (float[] e : extra) { taken.add(e); takenBy.add(null); }
+        lastBlocker = null;
         float big = 0.15f * panel[2] * panel[3];   // backgrounds and the ship display don't count, what's drawn on them does
         for (UIComponentAPI c : leaves) {
             float[] r = rect(c);
             if (r[2] < 2f || r[3] < 2f || r[2] * r[3] > big) continue;
+            // 0.5.124: the ship display's own markers do not block the cells of the game's button grid
+            if (shipMarker(c, r)) { marks.add(r); continue; }
             taken.add(r);
+            takenBy.add(c);
         }
+        int grid = only != null ? 1 : autofit != null ? 2 : 0;   // the first candidates are cells of the game's button grid
         List<float[]> cands = new ArrayList<>();
         if (only != null) cands.add(only);
         else if (autofit != null) {
@@ -246,14 +257,36 @@ public class JAOScreenButton implements EveryFrameScript {
             cands.add(new float[]{x, panel[1] + 6f});
         }
         float sw = screen(true), sh = screen(false);
-        for (float[] at : cands) {
+        for (int i = 0; i < cands.size(); i++) {
+            float[] at = cands.get(i);
             float[] r = {at[0], at[1], w, h};
             if (!inside(r, panel) || (sw > 0f && !inside(r, new float[]{0f, 0f, sw, sh}))) continue;
             boolean free = true;
-            for (float[] o : taken) if (overlaps(r, o, 2f)) { free = false; break; }
+            for (int k = 0; k < taken.size(); k++) {
+                if (!overlaps(r, taken.get(k), 2f)) continue;
+                free = false;
+                if (only != null) lastBlocker = (takenBy.get(k) == null ? "our own button" : takenBy.get(k).getClass().getSimpleName()) + " " + box(taken.get(k));
+                break;
+            }
+            if (free && i >= grid) for (float[] o : marks) if (overlaps(r, o, 2f)) { free = false; break; }
             if (free) return at;
         }
         return null;
+    }
+
+    /** What kept the last single-spot check from fitting (class and rectangle), for the log. */
+    static String lastBlocker;
+
+    /**
+     * A marker on the ship display: a button with no text, square, 40 to 60 units a side (weapon slots and module
+     * markers are 50). A capital's rear markers reach into the button grid (Vatican Mk.I, 12/10: two in the cell right of
+     * Autofit, so Optimize fleet had no room).
+     */
+    static boolean shipMarker(UIComponentAPI c, float[] r) {
+        if (!(c instanceof ButtonAPI)) return false;
+        String t = text(c);
+        if (t != null && !t.trim().isEmpty()) return false;
+        return Math.abs(r[2] - r[3]) < 1f && r[2] >= 40f && r[2] <= 60f;
     }
 
     /** "Order fleet weapons", with "Optimize fleet" under it when two. */

@@ -1,5 +1,10 @@
 # Patch notes
 
+## 0.5.124 - 2026-12-10
+
+- Refit screen: Fixed the Optimize fleet button missing on ships whose weapon slot markers reach the button grid.
+- Log: The button placement line names what holds a spot that was not free.
+
 ## 0.5.123 - 2026-12-10
 
 - Optimize fleet: Faster planning for ships whose s-mod slots are full. An s-mod change for credits is screened with the ship's current weapons first, and gets a full search when the screen shows at least half of the gain a change needs.
