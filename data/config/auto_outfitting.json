@@ -65,6 +65,9 @@
 	"jao_esrWeightsMissileBoat":"magazines=1.25",
 	"jao_esrWeightsBrawler":"durability=1.25",
 
+	# Starship Legends trait suggestions (Answer trait suggestions in the Optimize fleet panel)
+	"jao_traitWeights":"",           # trait weights, e.g. "damage=1.5, cargo_capacity=0" (left out = 1, 0 = worth nothing)
+
 	# fleet production order (the Order weapons for fleet button on the refit screen, false hides only that button)
 	"jao_productionButton":true,
 	"jao_productionBudget":0.5,

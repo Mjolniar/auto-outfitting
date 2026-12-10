@@ -1,5 +1,12 @@
 # Patch notes
 
+## 0.5.122 - 2026-12-09
+
+- Starship Legends: Optimize fleet answers a ship's open trait suggestion. It takes the offered trait when that trait is worth more to the ship, and otherwise disregards the suggestion.
+- Starship Legends: A trait's worth on a warship is what it adds to the ship's build score. Logistics, crew and loyalty traits use a value table with a warship column and a civilian column.
+- Optimize fleet panel: Added "Answer trait suggestions". On by default. Locked ships keep their suggestions.
+- Settings: Added "Trait weights", e.g. damage=1.5, cargo_capacity=0.
+
 ## 0.5.121 - 2026-12-09
 
 - Mod id: auto_outfitting. Saves and LunaLib settings carry over.

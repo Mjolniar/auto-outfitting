@@ -38,6 +38,8 @@ public class JAOSettings {
     public static java.util.Map<String, Float> esrWeights = new java.util.LinkedHashMap<>();
     public static final java.util.Map<JAORole, java.util.Map<String, Float>> esrRoleWeights = new java.util.EnumMap<>(JAORole.class);
     public static int esrQualityMax;
+    /** Starship Legends trait weights (0.5.122): trait type id -> 0..10, for answering trait suggestions (JAOTraits). */
+    public static java.util.Map<String, Float> traitWeights = new java.util.LinkedHashMap<>();
     /** Optimize fleet's "Change s-mods with credits" (0.5.57): gain one s-mod change must add (scaled by ship size). */
     public static float smodChangeMinGain = 0.1f;
     /** AI Tweaks' Custom AI on every cruiser and capital (0.5.64, user 11/17). */
@@ -132,6 +134,7 @@ public class JAOSettings {
         for (JAORole wr : JAORole.values()) {
             if (wr != JAORole.CIVILIAN) esrRoleWeights.put(wr, JAOUpgrades.parseWeights(string(JAOUpgrades.weightKey(wr), JAOUpgrades.defaultWeights(wr))));
         }
+        traitWeights = JAOUpgrades.parseWeights(string("jao_traitWeights", ""));
         customAi = bool("jao_customAi", true);
         debug = bool("jao_debug", false);
         refundSmods = bool("jao_debugRefundSmods", false);
@@ -181,6 +184,7 @@ public class JAOSettings {
                 + (customAi ? ", Custom AI on capitals" : "")
                 + ", ESR levels: order " + esrOrder + ", cap " + esrMaxLevel + " (" + esrMaxFrigate + "/" + esrMaxDestroyer + "/" + esrMaxCruiser + "/" + esrMaxCapital + "), per ship " + esrPerShip
                 + ", min gain " + esrMinGain + (esrPick.length > 0 ? ", pick " + java.util.Arrays.toString(esrPick) : "") + (esrSkip.length > 0 ? ", skip " + java.util.Arrays.toString(esrSkip) : "") + ", civilian " + java.util.Arrays.toString(esrCivilianPick) + ", weights " + esrWeights + " by role " + esrRoleWeights + ", quality max " + esrQualityMax
+                + (traitWeights.isEmpty() ? "" : ", trait weights " + traitWeights)
                 + (debug ? ", debug log" : "");
     }
 }

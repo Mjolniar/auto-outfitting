@@ -35,6 +35,8 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     ButtonAPI apply, storageBox, storedBox, legalBox, blackBox, smodsBox, changeBox, officersBox, augmentsBox;
     /** 0.5.114: ESR upgrade levels (JAOUpgrades): the box, materials, overclock and one box per ship type. */
     ButtonAPI upgradesBox, upMaterialsBox, upOverclockBox, upQualityBox;
+    /** 0.5.122: Starship Legends trait suggestions (JAOTraits). */
+    ButtonAPI traitsBox;
     ButtonAPI[] upTypeBoxes;
     static final String[] UP_IDS = {"upF", "upD", "upC", "upK", "upV"};
     static final String[] UP_KEYS = {JAOUpgrades.TYPE_FRIGATES, JAOUpgrades.TYPE_DESTROYERS, JAOUpgrades.TYPE_CRUISERS, JAOUpgrades.TYPE_CAPITALS, JAOUpgrades.TYPE_CIVILIAN};
@@ -286,6 +288,16 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             t.addPara(esc("Levels past ESR's maximum (" + JAOEsr.maxLevel() + ") cost a story point each on top of the price, from what the s-mods leave above the "
                     + JAOSettings.smodReserve + " kept."), 0f, g);
         }
+        // 0.5.122 (user 12/09): Starship Legends trait suggestions
+        traitsBox = null;
+        if (JAOLegends.present()) {
+            t.addSectionHeading("Starship Legends", Alignment.MID, 10f);
+            traitsBox = box(t, "Answer trait suggestions", "traits", JAOTraits.answer());
+            t.addPara(esc("When a ship has a trait suggestion open, the plan takes whichever of the two traits is worth more to that ship. "
+                    + "On a warship that's whichever one does more for its build score, and on a civilian ship the logistics traits count for more. "
+                    + "If the trait it already has is the better one, the suggestion gets disregarded. Locked ships keep their suggestions. "
+                    + "Trait weights in the settings lets you make a trait count for more or less."), 0f, g);
+        }
         // 0.5.81 (user 11/23): Reverse Engineered Private Arsenal
         reverseBox = null;
         if (JAOReverse.present()) {
@@ -438,6 +450,11 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         } else if (job.upgradesAway) {
             list.addPara("Upgrade levels: they're only bought at a friendly market with a spaceport (Extra Systems bay).", 2f, g);
         }
+        if (job.traits != null && job.traitAnswers() > 0) {
+            int n = job.traitAnswers(), tk = job.traits.takes;
+            if (tk > 0) list.addPara("Trait suggestions: %s answered, and %s of them swap a trait.", 2f, h, "" + n, "" + tk);
+            else list.addPara(esc("Trait suggestions: " + n + " answered, and every ship keeps the trait it has."), 2f, g);
+        }
         if (!job.stored.isEmpty()) {
             list.addPara("Stored ships: %s ships in storage here give up %s weapons and LPCs, and whatever the fleet doesn't use goes to storage.", 2f, h, "" + job.stored.size(), "" + job.storedItems);
         } else if (job.storedAway) {
@@ -455,6 +472,10 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         if (job.upgrades != null && !job.upgrades.lines.isEmpty()) {
             list.addPara("Upgrade levels", 8f, h);
             for (String m : job.upgrades.lines) list.addPara("    " + esc(m), 0f, text);
+        }
+        if (job.traits != null && !job.traits.lines.isEmpty()) {
+            list.addPara("Trait suggestions", 8f, h);
+            for (String m : job.traits.lines) list.addPara("    " + esc(m), 0f, text);
         }
         list.addPara("Ships", 8f, h);
         int same = 0;
@@ -485,7 +506,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         }
         place(list, 10f, 75f);
         // 0.5.102: d-mod repairs and reverse engineering sends count too (a plan with only those couldn't be applied)
-        planButtons(job.changedShips > 0 || job.officerMoves() > 0 || job.augmentMoves() > 0 || job.upgradeLevels() > 0 || !job.stored.isEmpty()
+        planButtons(job.changedShips > 0 || job.officerMoves() > 0 || job.augmentMoves() > 0 || job.upgradeLevels() > 0 || job.traitAnswers() > 0 || !job.stored.isEmpty()
                 || !job.repairs.isEmpty() || !job.reverseW.isEmpty() || !job.reverseF.isEmpty());
     }
 
@@ -574,6 +595,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
                 int i = java.util.Arrays.asList(UP_IDS).indexOf(id);
                 JAOFleetOptions.set(UP_KEYS[i], upTypeBoxes[i].isChecked());
             }
+            else if ("traits".equals(id) && traitsBox != null) JAOFleetOptions.set(JAOTraits.ANSWER, traitsBox.isChecked());
             else if ("reverse".equals(id) && reverseBox != null) JAOFleetOptions.set(JAOFleetOptions.REVERSE, reverseBox.isChecked());
         } else if ("settings".equals(id)) {
             // after Apply the plan is spent; either way the settings come back and Plan fleet starts over

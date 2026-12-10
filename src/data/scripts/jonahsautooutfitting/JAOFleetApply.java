@@ -93,6 +93,9 @@ final class JAOFleetApply {
      */
     final boolean upgradesOn, upgradesAway;
     JAOUpgrades upgrades;
+    /** Starship Legends trait suggestions (0.5.122): answered once the plan is done, when the box is ticked and there are any. */
+    final boolean traitsOn;
+    JAOTraits traits;
     /** Sector persistent data key of the "Place officers" box (per save; off by default). */
     static final String PLACE_OFFICERS = "jao_placeOfficers";
 
@@ -258,6 +261,9 @@ final class JAOFleetApply {
         boolean upWant = JAOEsr.present() && JAOUpgrades.buy() && JAOEsr.upgrades();
         upgradesOn = upWant && JAOAugments.bayHere(market);
         upgradesAway = upWant && !upgradesOn;
+        boolean tOn = false;
+        try { tOn = JAOLegends.present() && JAOTraits.answer(); } catch (Throwable ignored) { }
+        traitsOn = tOn;
         creditLimit = buying || (changeOn && changeHere) || repairOn || upgradesOn ? (float) Math.floor(credits * JAOFleetOptions.budget()) : 0f;
         fieldRefit = fieldRefit(refit, market);
         fleet = new JAOFleetPlan(planned, weapons, fighters, true, smods, market, mode);
@@ -293,12 +299,16 @@ final class JAOFleetApply {
     String progress() {
         if (officers != null && !officers.done) return officers.progress();
         if (upgrades != null && !upgrades.done) return upgrades.progress();
+        if (traits != null && !traits.done && fleet.done) return traits.progress();
         return augments != null && !augments.done ? augments.progress() : fleet.progress();
     }
 
     /** Upgrade levels the plan buys (0 without it). */
     /** Levels and hull quality steps the plan buys. */
     int upgradeLevels() { return upgrades == null ? 0 : upgrades.buys.size(); }
+
+    /** Trait suggestions the plan answers (0 without Starship Legends). */
+    int traitAnswers() { return traits == null ? 0 : traits.answers(); }
 
     /** Officers the placement moves (0 without it). */
     int officerMoves() { return officers == null ? 0 : officers.moves.size(); }
@@ -357,6 +367,21 @@ final class JAOFleetApply {
                 upgrades.target.clear();
                 upgrades.qualitySteps = 0;
                 upgrades.spent = 0;
+            }
+        }
+        // 0.5.122: Starship Legends trait suggestions last, on the planned fits
+        if (traitsOn && traits == null) {
+            try { traits = new JAOTraits(fleet); }
+            catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: trait suggestions couldn't be read", t); return true; }
+        }
+        if (traits != null && !traits.done) {
+            try {
+                if (!traits.step(budgetMs)) return false;
+            } catch (Throwable t) {
+                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: weighing trait suggestions failed; they are left open", t);
+                traits.done = true;
+                traits.picks.clear();
+                traits.lines.clear();
             }
         }
         return true;
@@ -787,6 +812,15 @@ final class JAOFleetApply {
                 stepsBought = Math.round(r[2]);
             } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't buy the upgrade levels", t); }
         }
+        // 2e. Starship Legends trait suggestions (0.5.122)
+        int traitsChanged = 0, traitsKept = 0;
+        if (traits != null) {
+            try {
+                int[] r = traits.apply();
+                traitsChanged = r[0];
+                traitsKept = r[1];
+            } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't answer the trait suggestions", t); }
+        }
         // 3. what came off and wasn't used again goes to storage
         int stored = 0;
         if (storage != null) {
@@ -848,6 +882,8 @@ final class JAOFleetApply {
                 + (augmentsPlaced > 0 ? ", installed " + augmentsPlaced + " augment" + (augmentsPlaced > 1 ? "s" : "") : "")
                 + (levelsBought + stepsBought > 0 ? ", bought " + levelsBought + " upgrade level" + (levelsBought == 1 ? "" : "s")
                 + (stepsBought > 0 ? " and " + stepsBought + " hull quality step" + (stepsBought == 1 ? "" : "s") : "") + " for " + Misc.getDGSCredits(levelsSpent) : "")
+                + (traitsChanged + traitsKept > 0 ? ", answered " + (traitsChanged + traitsKept) + " trait suggestion" + (traitsChanged + traitsKept == 1 ? "" : "s")
+                + " (" + traitsChanged + " taken)" : "")
                 + (repaired > 0 ? ", removed the d-mods on " + repaired + " ship" + (repaired > 1 ? "s" : "") + " (" + (partsUsed > 0 ? partsUsed + " Domain-grade Parts" : "")
                         + (partsUsed > 0 && repairSpent > 0 ? ", " : "") + (repairSpent > 0 ? Misc.getDGSCredits(repairSpent) : "") + ")" : "")
                 + (strippedStored > 0 ? ", stripped " + strippedStored + " stored ship" + (strippedStored > 1 ? "s" : "") : "")
