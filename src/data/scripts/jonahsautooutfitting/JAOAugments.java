@@ -26,6 +26,7 @@ import java.util.TreeMap;
  *    The best pairs are taken first; an augment already on a ship counts STAY more there. An installed augment that
  *    isn't placed elsewhere and isn't pushed out of its slot stays where it is.
  *  - The fleet plan then fits every ship for its new augments; Apply moves them after the refit.
+ *  - "Fabricate augments" (0.5.126, FABRICATE): free slots left after placement get augments made at ESR's price.
  */
 final class JAOAugments {
     /** A move must gain more than this share over staying put. */
@@ -60,6 +61,74 @@ final class JAOAugments {
     /** Augments not placed: no ship gains from them, or no free slot on a ship without one. */
     final List<String> unused = new ArrayList<>();
 
+    /**
+     * 0.5.126 (user 12/11: "creating augments if we have an orbital works/the building that creates them"): "Fabricate
+     * augments" in the panel, per save, off by default. At a market where ESR makes augments, a warship's free slot
+     * (after the augments the fleet already owns are placed) gets a new one when its gain in the ship's build score per
+     * 10,000 credits reaches the upgrade levels' minimum (jao_esrMinGainPct). Best first: gain share per credit times
+     * the ship's deployment points. Paid in credits at ESR's price, from the credit limit, ahead of shop items. The
+     * items are made on Apply, each right before it is installed.
+     */
+    static final String FABRICATE = "jao_fabAugments";
+
+    static boolean fabricate() {
+        try { return Boolean.TRUE.equals(Global.getSector().getPersistentData().get(FABRICATE)); } catch (Throwable t) { return false; }
+    }
+
+    final MarketAPI market;
+    /** Credits fabrication may spend (0: off or no fabrication here). */
+    final double fabCredits;
+    /** ESR's price per entry of types (0: not made here). */
+    int[] fabPrice = new int[0];
+    /** Augments the plan makes: id -> count, and each one's price. */
+    final Map<String, Integer> fabPlanned = new TreeMap<>(), fabPriceOf = new TreeMap<>();
+    /** Credits the planned fabrication costs; then what Apply made and paid. */
+    double fabSpent, fabPaid;
+    int fabMade;
+
+    /** Augments the plan makes. */
+    int fabCount() {
+        int n = 0;
+        for (int c : fabPlanned.values()) n += c;
+        return n;
+    }
+
+    /** "2 Cryo-Flux Exchanger, 1 Vent Thrusters", empty with none. */
+    String fabText() {
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : fabPlanned.entrySet()) parts.add(e.getValue() + " " + JAOEsr.name(e.getKey()));
+        return String.join(", ", parts);
+    }
+
+    /**
+     * Augments to make for free slots: v[t][s] is type t's gain on ship s (0 or less: not there), base[s] the ship's
+     * build score, price[t] the type's price (0 or less: not made), dp[s] the ship's deployment points, left[s] its free
+     * slots, has[s] the types it holds. Best first by gain share per 10,000 credits (at least minGain) times deployment
+     * points, while the credits last. Returns {type, ship} pairs; left and has are updated. Pure.
+     */
+    static List<int[]> fabPlan(float[][] v, float[] base, int[] price, float[] dp, int[] left, List<Set<Integer>> has, double credits, float minGain) {
+        List<int[]> made = new ArrayList<>();
+        int types = v.length, ships = types == 0 ? 0 : v[0].length;
+        while (true) {
+            int bt = -1, bs = -1;
+            float best = 0f;
+            for (int t = 0; t < types; t++) {
+                if (price[t] <= 0 || price[t] > credits + 0.5) continue;
+                for (int s = 0; s < ships; s++) {
+                    if (left[s] <= 0 || has.get(s).contains(t)) continue;
+                    float r = JAOUpgrades.per10k(v[t][s], base[s], price[t], minGain) * Math.max(1f, dp[s]);
+                    if (r > best) { best = r; bt = t; bs = s; }
+                }
+            }
+            if (bt < 0) break;
+            made.add(new int[]{bt, bs});
+            has.get(bs).add(bt);
+            left[bs]--;
+            credits -= price[bt];
+        }
+        return made;
+    }
+
     static boolean place() {
         try { return !Boolean.FALSE.equals(Global.getSector().getPersistentData().get(PLACE)); } catch (Throwable t) { return true; }
     }
@@ -77,10 +146,12 @@ final class JAOAugments {
         }
     }
 
-    JAOAugments(JAOFleetPlan fleet, CargoAPI cargo, CargoAPI storage) {
+    JAOAugments(JAOFleetPlan fleet, CargoAPI cargo, CargoAPI storage, MarketAPI market, double fabCredits) {
         this.fleet = fleet;
         this.cargo = cargo;
         this.storage = storage;
+        this.market = market;
+        this.fabCredits = fabCredits > 0 && JAOEsr.canFabricate(market) ? fabCredits : 0;
         boolean destroys = JAOEsr.removalDestroys();
         for (JAOFleetPlan.ShipPlan s : fleet.ships) {
             FleetMemberAPI m = s.member;
@@ -100,7 +171,15 @@ final class JAOAugments {
             int c = JAOEsr.count(cargo, id) + JAOEsr.count(storage, id);
             if (c > 0) pool.merge(id, c, Integer::sum);
         }
-        for (String id : JAOEsr.IDS) if (pool.getOrDefault(id, 0) > 0) types.add(id);
+        // 0.5.126: with fabrication, every augment the credits can pay for is scored too
+        Map<String, Integer> prices = new TreeMap<>();
+        if (this.fabCredits > 0) for (String id : JAOEsr.IDS) {
+            int p = JAOEsr.fabPrice(id, market);
+            if (p > 0 && p != Integer.MAX_VALUE && p <= this.fabCredits + 0.5) prices.put(id, p);
+        }
+        for (String id : JAOEsr.IDS) if (pool.getOrDefault(id, 0) > 0 || prices.containsKey(id)) types.add(id);
+        fabPrice = new int[types.size()];
+        for (int t = 0; t < types.size(); t++) fabPrice[t] = prices.getOrDefault(types.get(t), 0);
         slots = new int[ships.size()];
         for (int i = 0; i < ships.size(); i++) slots[i] = JAOEsr.slots(ships.get(i).getHullSpec().getHullSize());
         base = new float[ships.size()];
@@ -239,6 +318,26 @@ final class JAOAugments {
                 avail.merge(id, -1, Integer::sum);
             }
         }
+        // 0.5.126: free slots that are left get augments made for them (a type with a spare item is not made)
+        if (fabCredits > 0 && n > 0) {
+            int[] price = new int[nt];
+            for (int t = 0; t < nt; t++) price[t] = avail.getOrDefault(types.get(t), 0) > 0 ? 0 : fabPrice[t];
+            float[] dp = new float[n];
+            List<Set<Integer>> hasIdx = new ArrayList<>();
+            for (int s = 0; s < n; s++) {
+                dp[s] = ships.get(s).getDeploymentPointsCost();
+                Set<Integer> h = new LinkedHashSet<>();
+                for (String id : has.get(s)) if (types.contains(id)) h.add(types.indexOf(id));
+                hasIdx.add(h);
+            }
+            for (int[] m : fabPlan(value, base, price, dp, left, hasIdx, fabCredits, JAOSettings.esrMinGain)) {
+                String id = types.get(m[0]);
+                has.get(m[1]).add(id);
+                fabPlanned.merge(id, 1, Integer::sum);
+                fabPriceOf.put(id, price[m[0]]);
+                fabSpent += price[m[0]];
+            }
+        }
         for (Map.Entry<String, Integer> e : avail.entrySet()) if (e.getValue() > 0) unused.add(e.getValue() + " " + JAOEsr.name(e.getKey()));
         for (int s = 0; s < n; s++) {
             Set<String> after = has.get(s), before = now.get(s);
@@ -251,6 +350,15 @@ final class JAOAugments {
         }
         fleet.augmentPlan.putAll(target);
         if (!moves.isEmpty()) Global.getLogger(JAOAugments.class).info("Auto Outfitting: augment placement: " + String.join("; ", moves));
+        if (fabCredits > 0) Global.getLogger(JAOAugments.class).info("Auto Outfitting: augment fabrication planned: " + (fabPlanned.isEmpty() ? "none" : fabText())
+                + " for " + Math.round(fabSpent) + " of " + Math.round(fabCredits) + " credits, minimum gain " + JAOSettings.esrMinGain + " per 10,000 credits");
+    }
+
+    /** Takes the plan's fabrication back (a failed plan): no augment is made. */
+    void dropFabrication() {
+        fabPlanned.clear();
+        fabPriceOf.clear();
+        fabSpent = 0;
     }
 
     /**
@@ -274,6 +382,7 @@ final class JAOAugments {
             for (String id : new ArrayList<>(JAOEsr.installed(m))) if (!e.getValue().contains(id)) JAOEsr.uninstall(m, id, cargo);
         }
         int installed = 0;
+        Map<String, Integer> toMake = new TreeMap<>(fabPlanned);
         for (Map.Entry<String, Set<String>> e : target.entrySet()) {
             FleetMemberAPI m = byId.get(e.getKey());
             if (m == null) continue;
@@ -285,6 +394,16 @@ final class JAOAugments {
                     Global.getLogger(JAOAugments.class).warn("Auto Outfitting: augment " + id + " doesn't fit " + m.getShipName() + " any more; left in cargo");
                     continue;
                 }
+                // 0.5.126: a planned augment that isn't owned is made now, at the planned price or less
+                if (JAOEsr.count(cargo, id) + JAOEsr.count(storage, id) <= 0 && toMake.getOrDefault(id, 0) > 0) {
+                    toMake.merge(id, -1, Integer::sum);
+                    int p = JAOEsr.fabPrice(id, market);
+                    float c0 = cargo.getCredits().get();
+                    if (p <= fabPriceOf.getOrDefault(id, 0) && JAOEsr.canFabricate(market) && JAOEsr.fabricate(id, p, cargo, storage)) {
+                        fabMade++;
+                        fabPaid += c0 - cargo.getCredits().get();
+                    } else Global.getLogger(JAOAugments.class).warn("Auto Outfitting: augment " + id + " for " + m.getShipName() + " couldn't be fabricated at the planned price; not made");
+                }
                 if (!JAOEsr.take(cargo, storage, id)) {
                     Global.getLogger(JAOAugments.class).warn("Auto Outfitting: augment " + id + " for " + m.getShipName() + " wasn't in cargo or storage any more");
                     continue;
@@ -293,7 +412,8 @@ final class JAOAugments {
                 else cargo.addSpecial(new com.fs.starfarer.api.campaign.SpecialItemData(id, null), 1f);
             }
         }
-        Global.getLogger(JAOAugments.class).info("Auto Outfitting: augments placed: " + String.join("; ", moves));
+        Global.getLogger(JAOAugments.class).info("Auto Outfitting: augments placed: " + String.join("; ", moves)
+                + (fabPlanned.isEmpty() ? "" : "; fabricated " + fabMade + " of " + fabCount() + " for " + Math.round(fabPaid) + " credits"));
         return installed;
     }
 }

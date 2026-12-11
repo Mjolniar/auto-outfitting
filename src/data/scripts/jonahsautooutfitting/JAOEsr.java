@@ -469,6 +469,78 @@ final class JAOEsr {
         }
     }
 
+    // ------------------------------------------------------------------ augment fabrication (0.5.126)
+
+    private static boolean fabTried, fabOk;
+    private static MethodHandle yardCanFabricate, augFabCost, augMaterials, setAugCostMult, priceAugCost;
+
+    /**
+     * ESR's fabrication calls are reachable (WorkshopDialog.fabricate: Shipyard.canFabricate, Augment.getFabricationCost,
+     * Settings.augmentCostMult, Pricing.augmentCost, Payment). ESR 1.0.1 makes augments at a functional Orbital Works
+     * (its settings.json: orbitalworks, triheavy, hegeheavy) for 250,000 to 350,000 credits each before the yard discount.
+     */
+    static boolean fabrication() {
+        if (fabTried) return fabOk;
+        fabTried = true;
+        if (!upgrades()) return fabOk = false;
+        try {
+            ClassLoader cl = Global.getSettings().getScriptClassLoader();
+            Class<?> aug = Class.forName("esroddisz.augments.Augment", true, cl);
+            Class<?> settings = Class.forName("esroddisz.Settings", true, cl);
+            Class<?> pricing = Class.forName("esroddisz.Pricing", true, cl);
+            Class<?> yard = Class.forName("esroddisz.campaign.Shipyard", true, cl);
+            MethodHandles.Lookup l = MethodHandles.publicLookup();
+            yardCanFabricate = l.findVirtual(yard, "canFabricate", MethodType.methodType(boolean.class));
+            augFabCost = l.findVirtual(aug, "getFabricationCost", MethodType.methodType(float.class));
+            augMaterials = l.findVirtual(aug, "getMaterials", MethodType.methodType(java.util.Map.class));
+            setAugCostMult = l.findStatic(settings, "augmentCostMult", MethodType.methodType(float.class));
+            priceAugCost = l.findStatic(pricing, "augmentCost", MethodType.methodType(float.class, float.class, float.class));
+            fabOk = true;
+        } catch (Throwable t) {
+            fabOk = false;
+            Global.getLogger(JAOEsr.class).warn("Auto Outfitting: Extra System Reloaded's augment fabrication calls aren't reachable; no augments are made", t);
+        }
+        return fabOk;
+    }
+
+    /** ESR makes augments at this market (Shipyard.canFabricate). */
+    static boolean canFabricate(com.fs.starfarer.api.campaign.econ.MarketAPI market) {
+        if (market == null || !fabrication()) return false;
+        try { Object y = yardAt.invoke(market); return y != null && (boolean) yardCanFabricate.invoke(y); } catch (Throwable t) { return false; }
+    }
+
+    /** Credits for making this augment at this market (ESR's WorkshopDialog.fabricationPrice). */
+    static int fabPrice(String id, com.fs.starfarer.api.campaign.econ.MarketAPI market) {
+        try {
+            Object a = byId.invoke(id);
+            if (a == null) return Integer.MAX_VALUE;
+            float cost = (float) priceAugCost.invoke((float) augFabCost.invoke(a), (float) setAugCostMult.invoke());
+            float discount = 0f;
+            try { Object y = yardAt.invoke(market); if (y != null) discount = (float) yardDiscount.invoke(y); } catch (Throwable ignored) { }
+            return (int) priceRound.invoke((float) priceDiscounted.invoke(cost, discount));
+        } catch (Throwable t) { return Integer.MAX_VALUE; }
+    }
+
+    /**
+     * Makes one augment the way ESR's bay does, paid in credits: pays the bill and puts the item in this cargo. False
+     * when nothing was paid (no item then).
+     */
+    static boolean fabricate(String id, int price, CargoAPI cargo, CargoAPI storage) {
+        try {
+            Object a = byId.invoke(id);
+            if (a == null || price <= 0 || price == Integer.MAX_VALUE) return false;
+            Object bill = payBill.invoke(methodCredits, price, (java.util.Map<?, ?>) augMaterials.invoke(a), true);
+            if (bill == null || !(boolean) payCanAfford.invoke(bill, cargo, storage)) return false;
+            Object receipt = payPay.invoke(bill, cargo, storage);
+            if (receipt == null) return false;
+            cargo.addSpecial(new SpecialItemData(id, null), 1f);
+            return true;
+        } catch (Throwable t) {
+            Global.getLogger(JAOEsr.class).error("Auto Outfitting: couldn't fabricate " + id, t);
+            return false;
+        }
+    }
+
     // ------------------------------------------------------------------ the model
 
     /**

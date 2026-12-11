@@ -1,5 +1,12 @@
 # Patch notes
 
+## 0.5.126 - 2026-12-11
+
+- Extra System Reloaded: Added "Max out the rest" to the Optimize fleet panel, on by default. Once no level is worth its price, the credits left in the credit limit buy every other level, cheapest first.
+- Extra System Reloaded: Max-out order: warship combat levels and hull quality, then Logistics, Cargo Holds and Sensors on every ship and Conditioning on warships, then combat levels on civilian ships. No overclock levels.
+- Augments: Added "Fabricate augments" to the Optimize fleet panel, off by default. At a market where Extra System Reloaded makes augments (Orbital Works), free augment slots get new augments at its credit price.
+- Augments: An augment is made when it adds the minimum gain per 10,000 credits to the ship's build score. Fabrication is paid from the credit limit before shop items.
+
 ## 0.5.125 - 2026-12-11
 
 - Extra System Reloaded: Logistics and Conditioning levels are now bought for cruisers and capitals. On a warship they count for their supply, fuel, crew and readiness savings on top of the build score.

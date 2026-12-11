@@ -47,11 +47,14 @@ import java.util.TreeMap;
  *  - Scoring: a ship's base and each candidate are scored once; after a level is bought only that upgrade is scored
  *    again, the quality step's gain grows by the level's gain x step / quality, and after a quality step the other
  *    gains grow by the quality ratio; everything on the ship is scored again after every third purchase.
+ *  - "Max out the rest" (0.5.126, on by default): once no level is worth its price, what the credit limit has left buys
+ *    every other level ESR allows (fillTier): warship combat levels and quality steps first, then fleet upgrades on
+ *    every ship, then a civilian ship's combat levels, the cheapest level first in each. No overclock levels.
  *  - Apply buys after the refit and the d-mod repairs, each purchase checked again against the ship and the bill.
  */
 final class JAOUpgrades {
     /** Sector persistent data keys (per save). */
-    static final String BUY = "jao_esrBuy", MATERIALS = "jao_esrMaterials", OVERCLOCK = "jao_esrOverclock", QUALITY_ON = "jao_esrQuality";
+    static final String BUY = "jao_esrBuy", MATERIALS = "jao_esrMaterials", OVERCLOCK = "jao_esrOverclock", QUALITY_ON = "jao_esrQuality", FILL = "jao_esrFill";
     static final String TYPE_FRIGATES = "jao_esrFrigates", TYPE_DESTROYERS = "jao_esrDestroyers", TYPE_CRUISERS = "jao_esrCruisers",
             TYPE_CAPITALS = "jao_esrCapitals", TYPE_CIVILIAN = "jao_esrCivilian";
     /** Ship order settings (jao_esrOrder). */
@@ -67,6 +70,8 @@ final class JAOUpgrades {
     static boolean materials() { return flag(MATERIALS, false); }
     static boolean overclock() { return flag(OVERCLOCK, false); }
     static boolean qualityOn() { return flag(QUALITY_ON, true); }
+    /** 0.5.126: "Max out the rest" (on until the player turns it off). */
+    static boolean fill() { return flag(FILL, true); }
 
     private static boolean flag(String key, boolean def) {
         try {
@@ -237,6 +242,29 @@ final class JAOUpgrades {
         return v;
     }
 
+    /**
+     * The max-out phase (0.5.126, user 12/11: "Sensors on all ships is fine after combat is done on all ships, same with
+     * the rest", "once everything important is maxxed on the ships we care about, then just max the rest of the
+     * upgrades"). Once no level is worth its price, what the credit limit has left buys every other level ESR allows,
+     * in tiers, the cheapest level first inside a tier:
+     *  0: a warship's combat levels and hull quality steps (the ones under the minimum gain);
+     *  1: fleet upgrades on every ship (logistics, cargo holds, sensors, conditioning) and a civilian ship's quality;
+     *  2: a civilian ship's combat levels.
+     * -1: never: conditioning on a civilian ship (user 12/11: "Logitics ships actually don't need conditioning at all").
+     * No overclock levels (no story points), and the skip list, a weight of 0, the level caps and the per-ship limit
+     * all hold. Pure.
+     */
+    static int fillTier(boolean civilian, boolean combat, boolean quality, String id) {
+        if (!civilian) return combat || quality ? 0 : 1;
+        if ("conditioning".equals(id)) return -1;
+        return combat ? 2 : 1;
+    }
+
+    /** Whether max-out purchase A goes before B: the lower tier, then the lower price. Pure. */
+    static boolean fillBefore(int tierA, int priceA, int tierB, int priceB) {
+        return tierA < tierB || (tierA == tierB && priceA < priceB);
+    }
+
     static String pct(float quality) { return Math.round(quality * 100f) + "%"; }
 
     /** One planned purchase: an upgrade level, or a hull quality step (id QUALITY, level 0). */
@@ -264,7 +292,7 @@ final class JAOUpgrades {
     final JAOFleetPlan fleet;
     final CargoAPI cargo, storage;
     final MarketAPI market;
-    final boolean materials, overclock;
+    final boolean materials, overclock, fill;
     final int order;
     /** ESR's upgrade ids, then QUALITY when quality steps can be bought here. */
     final String[] ids;
@@ -288,6 +316,9 @@ final class JAOUpgrades {
     final List<String> lines = new ArrayList<>();
     double spent;
     int spPlanned, scored, qualitySteps;
+    /** The max-out phase's share of the plan: levels, quality steps and credits. */
+    int fillLevels, fillSteps;
+    double fillSpent;
     boolean done;
     /** Why nothing was bought (one line), when nothing was. */
     String note;
@@ -307,6 +338,10 @@ final class JAOUpgrades {
     /** Hull quality per ship: now, and under the plan. */
     private final float[] q0, q;
     private final int[] bought;
+    /** The max-out phase: on once the scored levels are done, and each cell's tier (FILL_UNKNOWN: not looked at, -1: closed). */
+    private boolean filling;
+    private int[][] fillTiers;
+    private static final int FILL_UNKNOWN = Integer.MIN_VALUE;
 
     JAOUpgrades(JAOFleetPlan fleet, CargoAPI cargo, CargoAPI storage, MarketAPI market, double credits, int storyPoints) {
         this.fleet = fleet;
@@ -315,6 +350,7 @@ final class JAOUpgrades {
         this.market = market;
         this.materials = materials();
         this.overclock = overclock();
+        this.fill = fill();
         this.order = JAOSettings.esrOrder;
         float step = 0f, cap = 0f;
         if (qualityOn() && JAOEsr.qualityBuys()) {
@@ -345,7 +381,7 @@ final class JAOUpgrades {
             if (s.locked || m == null || m.isFighterWing() || m.isMothballed()) continue;
             if (!typeOn(m.getHullSpec().getHullSize(), s.civilian)) continue;
             if (order == FLAGSHIP_ONLY && !m.isFlagship()) continue;
-            if (pickFor(s).length == 0 && s.civilian) continue;
+            if (pickFor(s).length == 0 && s.civilian && !fill) continue;
             all.add(s);
         }
         Comparator<JAOFleetPlan.ShipPlan> bySize = Comparator.comparingInt((JAOFleetPlan.ShipPlan s) -> -s.member.getHullSpec().getHullSize().ordinal())
@@ -419,6 +455,17 @@ final class JAOUpgrades {
         while (true) {
             if (credits <= 0 && !materials) { exhausted = true; break; }
             if (System.nanoTime() >= end) break;
+            if (filling) {
+                int[] c = fillNext();
+                if (c == null) { exhausted = true; break; }
+                double before = spent;
+                if (take(c[0], c[1])) {
+                    if (c[1] == qCell) fillSteps++; else fillLevels++;
+                    fillSpent += spent - before;
+                    fillTiers[c[0]][c[1]] = FILL_UNKNOWN;
+                } else fillTiers[c[0]][c[1]] = -1;
+                continue;
+            }
             if (order == BEST_GAIN) {
                 // every ship's candidates first, then the best purchase fleet-wide
                 int s = nextUnscored();
@@ -429,10 +476,18 @@ final class JAOUpgrades {
                     float r = ratio(i, u);
                     if (r > best) { best = r; bs = i; bu = u; }
                 }
-                if (bs < 0) { exhausted = true; break; }
+                if (bs < 0) {
+                    if (startFill()) continue;
+                    exhausted = true;
+                    break;
+                }
                 if (!take(bs, bu)) gain[bs][bu] = -1f;
             } else {
-                if (shipIndex >= ships.size()) { exhausted = true; break; }
+                if (shipIndex >= ships.size()) {
+                    if (startFill()) continue;
+                    exhausted = true;
+                    break;
+                }
                 int s = shipIndex;
                 if (hasUnscored(s)) { score(s); continue; }
                 int bu = -1;
@@ -448,6 +503,63 @@ final class JAOUpgrades {
         if (!exhausted) return false;
         finish();
         return true;
+    }
+
+    /** Starts the max-out phase when it is on; false when it is off. */
+    private boolean startFill() {
+        if (!fill) return false;
+        filling = true;
+        fillTiers = new int[ships.size()][ids.length];
+        for (int[] row : fillTiers) Arrays.fill(row, FILL_UNKNOWN);
+        return true;
+    }
+
+    /** The next max-out purchase {ship, cell}: the lowest tier, then the lowest price, then the ship order; null with none left. */
+    private int[] fillNext() {
+        int bs = -1, bu = -1;
+        List<String> skip = Arrays.asList(JAOSettings.esrSkip);
+        int perRun = JAOSettings.esrPerShip;
+        for (int s = 0; s < ships.size(); s++) {
+            JAOFleetPlan.ShipPlan sp = ships.get(s);
+            if (perRun > 0 && perShip.getOrDefault(sp.member.getId(), 0) >= perRun) continue;
+            for (int u = 0; u < ids.length; u++) {
+                if (fillTiers[s][u] == FILL_UNKNOWN) fillCell(s, u, skip);
+                int t = fillTiers[s][u];
+                if (t < 0) continue;
+                // credits only go down: a level they can't pay now stays out (materials are checked when it's taken)
+                if (!materials && price[s][u] > credits + 0.5) { fillTiers[s][u] = -1; continue; }
+                if (bs < 0 || fillBefore(t, price[s][u], fillTiers[bs][bu], price[bs][bu])) { bs = s; bu = u; }
+            }
+        }
+        return bs < 0 ? null : new int[]{bs, bu};
+    }
+
+    /** Sets cell u on ship s for the max-out phase: its tier and the next level's price, or closed. */
+    private void fillCell(int s, int u, List<String> skip) {
+        JAOFleetPlan.ShipPlan sp = ships.get(s);
+        String id = ids[u];
+        boolean isQ = u == qCell;
+        fillTiers[s][u] = -1;
+        try {
+            if (skip.contains(id) || (!sp.civilian && weight[s][u] <= 0f)) return;
+            int tier = fillTier(sp.civilian, !isQ && JAOEsr.combatUpgrade(id), isQ, id);
+            if (tier < 0) return;
+            int p;
+            if (isQ) {
+                if (q[s] >= qCap - 1e-4f) return;
+                p = JAOEsr.qualityPrice(sp.member, q[s], nextQuality(s), market);
+            } else {
+                int level = plannedLevel(sp, id);
+                // no overclock levels here: the cap without them
+                if (level >= cap(sp.member.getHullSpec().getHullSize(), false) || !JAOEsr.upgradeApplies(sp.member, id)) return;
+                p = JAOEsr.price(sp.member, id, level + 1, market);
+            }
+            if (p == Integer.MAX_VALUE || p <= 0) return;
+            price[s][u] = p;
+            fillTiers[s][u] = tier;
+        } catch (Throwable t) {
+            Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: upgrade planning couldn't price " + id + " on " + sp.name, t);
+        }
     }
 
     private int nextUnscored() {
@@ -469,6 +581,8 @@ final class JAOUpgrades {
         try {
             String[] pick = pickFor(sp);
             boolean fixed = pick.length > 0;
+            // a civilian ship with an empty list (planned only for the max-out phase) has no scored levels
+            if (sp.civilian && !fixed) { Arrays.fill(gain[s], -1f); return; }
             List<String> picked = Arrays.asList(pick), skip = Arrays.asList(JAOSettings.esrSkip);
             int cap = cap(sp.member.getHullSpec().getHullSize(), overclock);
             int perRun = JAOSettings.esrPerShip;
@@ -663,10 +777,11 @@ final class JAOUpgrades {
         if (buys.isEmpty()) {
             if (ships.isEmpty()) note = "no ship of a ticked type to upgrade";
             else if (credits <= 0 && !materials) note = "the credit limit has nothing left after the rest of the plan";
-            else note = "no level worth its price that the credit limit can still pay, or every allowed level is bought";
+            else note = fill ? "every allowed level is bought, or the credit limit can't pay the next one" : "no level worth its price that the credit limit can still pay, or every allowed level is bought";
         }
         Global.getLogger(JAOUpgrades.class).info("Auto Outfitting: upgrade levels planned: " + levels() + (qualitySteps > 0 ? " and " + qualitySteps + " hull quality steps" : "")
                 + " for " + Math.round(spent) + " credits"
+                + (fill ? ", max-out phase " + fillLevels + " levels and " + fillSteps + " quality steps for " + Math.round(fillSpent) + " credits" : ", max-out phase off")
                 + (goodsTotal.isEmpty() ? "" : " and " + goodsTotal) + (spPlanned > 0 ? " and " + spPlanned + " story points" : "") + ", order " + orderName(order)
                 + ", quality " + (qCell >= 0 ? "step " + qStep + " up to " + qCap : "not bought here")
                 + ", " + ships.size() + " ships, " + scored + " build scores"

@@ -34,7 +34,9 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     boolean failed;
     ButtonAPI apply, storageBox, storedBox, legalBox, blackBox, smodsBox, changeBox, officersBox, augmentsBox;
     /** 0.5.114: ESR upgrade levels (JAOUpgrades): the box, materials, overclock and one box per ship type. */
-    ButtonAPI upgradesBox, upMaterialsBox, upOverclockBox, upQualityBox;
+    ButtonAPI upgradesBox, upMaterialsBox, upOverclockBox, upQualityBox, upFillBox;
+    /** 0.5.126: ESR augment fabrication (JAOAugments.FABRICATE). */
+    ButtonAPI fabBox;
     /** 0.5.122: Starship Legends trait suggestions (JAOTraits). */
     ButtonAPI traitsBox;
     ButtonAPI[] upTypeBoxes;
@@ -249,15 +251,22 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         officersBox = box(t, "Place officers", "officers", JAOFleetApply.placeOfficers());
         t.addPara("Officers move to wherever they help the fleet the most, and bigger ships count for more. You and any AI cores stay put.", 0f, g);
         augmentsBox = null;
+        fabBox = null;
         if (JAOEsr.present()) {
             augmentsBox = box(t, "Place augments", "augments", JAOAugments.place());
             t.addPara("Extra Systems augments go to whichever ship they help the most. This only works at a friendly market with a spaceport.", 0f, g);
+            if (JAOEsr.fabrication()) {
+                fabBox = box(t, "Fabricate augments", "fabAugments", JAOAugments.fabricate());
+                t.addPara(esc("At a market with Orbital Works, a free augment slot gets a new augment made for it when that adds " + JAOSMods.pct(JAOSettings.esrMinGain)
+                        + " to the ship's build score per 10,000 credits, the same bar an upgrade level has. They cost ESR's price in credits and come out of the credit limit before anything else."), 0f, g);
+            }
         }
         // 0.5.114 (user 12/09): Extra System Reloaded upgrade levels, bought at the bay from what the credit limit has left
         upgradesBox = null;
         upMaterialsBox = null;
         upOverclockBox = null;
         upQualityBox = null;
+        upFillBox = null;
         upTypeBoxes = null;
         if (JAOEsr.present() && JAOEsr.upgrades()) {
             t.addSectionHeading("Extra Systems upgrades", Alignment.MID, 10f);
@@ -284,6 +293,9 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             t.addPara(esc("Hull quality multiplies every upgrade level on a ship. A quality step gets bought when it adds more per credit than the ship's next level"
                     + (JAOSettings.esrQualityMax > 0 ? ", up to " + JAOSettings.esrQualityMax + " percent (Highest hull quality to buy in the settings)" : "")
                     + ". ESR only sells it at a market with Heavy Industry or Orbital Works."), 0f, g);
+            upFillBox = box(t, "Max out the rest", "upFill", JAOUpgrades.fill());
+            t.addPara(esc("Once no level is worth its price any more, whatever's still left of the credit limit buys the rest of the levels, cheapest first. "
+                    + "Warships get their combat levels and hull quality first. Then every ship gets logistics, cargo holds and sensors, and warships get conditioning too. Combat levels on civilian ships come last. No story points go into this."), 0f, g);
             upOverclockBox = box(t, "Overclock with story points", "upOverclock", JAOUpgrades.overclock());
             t.addPara(esc("Levels past ESR's maximum (" + JAOEsr.maxLevel() + ") cost a story point each on top of the price, from what the s-mods leave above the "
                     + JAOSettings.smodReserve + " kept."), 0f, g);
@@ -375,7 +387,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             else list.addPara(job.shops.isEmpty() ? "Shops: none here will sell to you." : "Shops: nothing worth its price.", 2f, g);
         }
         if (job.creditLimit > 0f) list.addPara("Credit limit: %s, and the plan spends %s.", 2f, h,
-                Misc.getDGSCredits(job.creditLimit), Misc.getDGSCredits((float) (job.buyTotal + job.changeTotal + (job.upgrades == null ? 0 : job.upgrades.spent))));
+                Misc.getDGSCredits(job.creditLimit), Misc.getDGSCredits((float) (job.buyTotal + job.changeTotal + job.fabSpent() + (job.upgrades == null ? 0 : job.upgrades.spent))));
         int sp = Global.getSector().getPlayerStats().getStoryPoints();
         if (!job.smods) list.addPara("S-mods: none built (Build in s-mods is off).", 2f, g);
         else if (job.storyPoints > 0) list.addPara("S-mods: %s to build in, one story point each (you have %s, keeping %s" + (JAOSettings.smodFleetMax > 0 ? ", at most " + JAOSettings.smodFleetMax + " per Optimize fleet" : "") + ").", 2f, h,
@@ -437,6 +449,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             if (moves > 0) list.addPara("Augments: %s ships change augments, and each one goes to whichever ship it helps the most.", 2f, h, "" + moves);
             else list.addPara("Augments: every augment's already on the ship it helps the most.", 2f, g);
             if (!job.augments.unused.isEmpty()) list.addPara(esc("Augments not placed: " + String.join(", ", job.augments.unused) + ". They'll stay in cargo or storage."), 2f, g);
+            if (job.augments.fabCount() > 0) list.addPara(esc("Augments made here: " + job.augments.fabText() + " for " + Misc.getDGSCredits((float) job.augments.fabSpent) + "."), 2f, h);
         } else if (job.augmentsAway) {
             list.addPara("Augments: they only move at a friendly market with a spaceport (Extra Systems bay).", 2f, g);
         }
@@ -591,6 +604,8 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             else if ("upMaterials".equals(id) && upMaterialsBox != null) JAOFleetOptions.set(JAOUpgrades.MATERIALS, upMaterialsBox.isChecked());
             else if ("upOverclock".equals(id) && upOverclockBox != null) JAOFleetOptions.set(JAOUpgrades.OVERCLOCK, upOverclockBox.isChecked());
             else if ("upQuality".equals(id) && upQualityBox != null) JAOFleetOptions.set(JAOUpgrades.QUALITY_ON, upQualityBox.isChecked());
+            else if ("upFill".equals(id) && upFillBox != null) JAOFleetOptions.set(JAOUpgrades.FILL, upFillBox.isChecked());
+            else if ("fabAugments".equals(id) && fabBox != null) JAOFleetOptions.set(JAOAugments.FABRICATE, fabBox.isChecked());
             else if (upTypeBoxes != null && java.util.Arrays.asList(UP_IDS).contains(id)) {
                 int i = java.util.Arrays.asList(UP_IDS).indexOf(id);
                 JAOFleetOptions.set(UP_KEYS[i], upTypeBoxes[i].isChecked());

@@ -264,7 +264,10 @@ final class JAOFleetApply {
         boolean tOn = false;
         try { tOn = JAOLegends.present() && JAOTraits.answer(); } catch (Throwable ignored) { }
         traitsOn = tOn;
-        creditLimit = buying || (changeOn && changeHere) || repairOn || upgradesOn ? (float) Math.floor(credits * JAOFleetOptions.budget()) : 0f;
+        // 0.5.126: augment fabrication (JAOAugments.FABRICATE) pays from the credit limit, ahead of shop items
+        boolean fabOn = false;
+        try { fabOn = JAOEsr.present() && JAOAugments.place() && JAOAugments.fabricate() && JAOAugments.bayHere(market) && JAOEsr.canFabricate(market); } catch (Throwable ignored) { }
+        creditLimit = buying || (changeOn && changeHere) || repairOn || upgradesOn || fabOn ? (float) Math.floor(credits * JAOFleetOptions.budget()) : 0f;
         fieldRefit = fieldRefit(refit, market);
         fleet = new JAOFleetPlan(planned, weapons, fighters, true, smods, market, mode);
         fleet.buying = buying;
@@ -288,7 +291,7 @@ final class JAOFleetApply {
         boolean away = false;
         if (JAOEsr.present() && JAOAugments.place()) {
             if (JAOAugments.bayHere(market)) {
-                try { a = new JAOAugments(fleet, cargo, storage); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: augment placement couldn't start", t); }
+                try { a = new JAOAugments(fleet, cargo, storage, market, fabOn ? creditLimit : 0); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: augment placement couldn't start", t); }
             } else away = true;
         }
         augments = a;
@@ -312,6 +315,23 @@ final class JAOFleetApply {
 
     /** Officers the placement moves (0 without it). */
     int officerMoves() { return officers == null ? 0 : officers.moves.size(); }
+
+    /** Credits the plan spends on fabricated augments (0 without it). */
+    double fabSpent() { return augments == null ? 0 : augments.fabSpent; }
+
+    private boolean fabCharged;
+
+    /** Takes the planned fabrication off what shop items and s-mod changes may spend (once, when augment placement is done). */
+    private void chargeFabrication() {
+        if (fabCharged || augments == null || !augments.done) return;
+        fabCharged = true;
+        if (fleet.creditsLeft != Double.MAX_VALUE) fleet.creditsLeft = Math.max(0, fleet.creditsLeft - augments.fabSpent);
+    }
+
+    /** What the credit limit has left after fabrication, shop items and s-mod changes. */
+    private double limitLeft() {
+        return fleet.creditsLeft == Double.MAX_VALUE ? Math.max(0, creditLimit - fabSpent()) : Math.min(creditLimit, fleet.creditsLeft);
+    }
 
     /** Ships whose augments the placement changes (0 without it). */
     int augmentMoves() { return augments == null ? 0 : augments.moves.size(); }
@@ -341,7 +361,9 @@ final class JAOFleetApply {
                 augments.target.clear();
                 augments.moves.clear();
                 fleet.augmentPlan.clear();
+                augments.dropFabrication();
             }
+            chargeFabrication();
             return false;
         }
         if (!fleet.done && !fleet.step(budgetMs)) return false;
@@ -349,7 +371,7 @@ final class JAOFleetApply {
         // 0.5.114: ESR upgrade levels last, from what the credit limit has left after shop items, s-mod changes and repairs
         if (upgradesOn && upgrades == null) {
             try {
-                double left = fleet.creditsLeft == Double.MAX_VALUE ? creditLimit : Math.min(creditLimit, fleet.creditsLeft);
+                double left = limitLeft();
                 upgrades = new JAOUpgrades(fleet, cargo, storage, market, left - repairCredits, fleet.storyPoints);
             } catch (Throwable t) {
                 Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: upgrade level planning couldn't start", t);
@@ -528,7 +550,7 @@ final class JAOFleetApply {
         // repaired too, on the screen's own copy (as the screen's repair does), which the screen saves at the end of Apply
         if (repairOn) {
             try {
-                double left = fleet.creditsLeft == Double.MAX_VALUE ? creditLimit : Math.min(creditLimit, fleet.creditsLeft);
+                double left = limitLeft();
                 repairs = JAODmods.plan(fleet.ships, JAODmods.partsHave(cargo, storage != null ? market : null), left, JAODmods.restoreHere(market), null,
                         (s, v) -> fleet.scoreVariant(s.member, v));
                 for (JAODmods.Repair r : repairs) {
@@ -880,6 +902,7 @@ final class JAOFleetApply {
                 + (changedSmods > 0 ? ", changed " + changedSmods + " s-mod" + (changedSmods > 1 ? "s" : "") + " for " + Misc.getDGSCredits(changeSpent) : "")
                 + (moved > 0 ? ", moved " + moved + " officer" + (moved > 1 ? "s" : "") : "")
                 + (augmentsPlaced > 0 ? ", installed " + augmentsPlaced + " augment" + (augmentsPlaced > 1 ? "s" : "") : "")
+                + (augments != null && augments.fabMade > 0 ? ", fabricated " + augments.fabMade + " augment" + (augments.fabMade > 1 ? "s" : "") + " for " + Misc.getDGSCredits((float) augments.fabPaid) : "")
                 + (levelsBought + stepsBought > 0 ? ", bought " + levelsBought + " upgrade level" + (levelsBought == 1 ? "" : "s")
                 + (stepsBought > 0 ? " and " + stepsBought + " hull quality step" + (stepsBought == 1 ? "" : "s") : "") + " for " + Misc.getDGSCredits(levelsSpent) : "")
                 + (traitsChanged + traitsKept > 0 ? ", answered " + (traitsChanged + traitsKept) + " trait suggestion" + (traitsChanged + traitsKept == 1 ? "" : "s")
