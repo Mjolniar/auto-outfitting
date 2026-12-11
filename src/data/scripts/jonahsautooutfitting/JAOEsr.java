@@ -314,6 +314,11 @@ final class JAOEsr {
     }
 
     static int maxLevel() { try { return (int) setMaxLevel.invoke(); } catch (Throwable t) { return 10; } }
+
+    /** The share of an upgrade's full effect a level gives at this hull quality (ESR's Pricing.power: level / maximum x quality x strength). */
+    static float power(int level, float quality) {
+        try { return (float) pricePower.invoke(level, (int) setMaxLevel.invoke(), quality, (float) setStrength.invoke()); } catch (Throwable t) { return 0f; }
+    }
     static int overclockLevels() { try { return (int) setOverclockLevels.invoke(); } catch (Throwable t) { return 0; } }
 
     /** The ship's hull quality (ESR's multiplier on every upgrade); the roll it would get, when ESR has no record yet. */

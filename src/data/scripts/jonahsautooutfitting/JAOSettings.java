@@ -33,10 +33,13 @@ public class JAOSettings {
     public static int esrOrder, esrMaxLevel, esrMaxFrigate, esrMaxDestroyer, esrMaxCruiser, esrMaxCapital, esrPerShip;
     /** Gain share a level must add per 10,000 credits (the setting is in percent: 0.1 = 0.001). */
     public static float esrMinGain = 0.001f;
-    public static String[] esrPick = new String[0], esrSkip = new String[0], esrCivilianPick = {"logistics", "holds"};
+    public static String[] esrPick = new String[0], esrSkip = new String[0], esrCivilianPick = {"logistics", "holds", "sensors"};
     /** ESR upgrade weights (0.5.116): all warships, then one list per role; the highest hull quality to buy in percent (0: ESR's cap). */
     public static java.util.Map<String, Float> esrWeights = new java.util.LinkedHashMap<>();
     public static final java.util.Map<JAORole, java.util.Map<String, Float>> esrRoleWeights = new java.util.EnumMap<>(JAORole.class);
+    /** ESR upgrade weights per hull size (0.5.125), multiplied onto the role or all-warships weight. */
+    public static final java.util.Map<com.fs.starfarer.api.combat.ShipAPI.HullSize, java.util.Map<String, Float>> esrSizeWeights =
+            new java.util.EnumMap<>(com.fs.starfarer.api.combat.ShipAPI.HullSize.class);
     public static int esrQualityMax;
     /** Starship Legends trait weights (0.5.122): trait type id -> 0..10, for answering trait suggestions (JAOTraits). */
     public static java.util.Map<String, Float> traitWeights = new java.util.LinkedHashMap<>();
@@ -127,12 +130,17 @@ public class JAOSettings {
         esrMinGain = clamp(dbl("jao_esrMinGainPct", 0.1f), 0f, 10f) / 100f;
         esrPick = ids(string("jao_esrPick", ""));
         esrSkip = ids(string("jao_esrSkip", ""));
-        esrCivilianPick = ids(string("jao_esrCivilianPick", "logistics, holds"));
+        esrCivilianPick = ids(string("jao_esrCivilianUpgrades", "logistics, holds, sensors"));   // 0.5.125: new key, so the new default reaches saved settings
         esrQualityMax = clamp(integer("jao_esrQualityMax", 0), 0, 1000);
         esrWeights = JAOUpgrades.parseWeights(string("jao_esrWeights", ""));
         esrRoleWeights.clear();
         for (JAORole wr : JAORole.values()) {
             if (wr != JAORole.CIVILIAN) esrRoleWeights.put(wr, JAOUpgrades.parseWeights(string(JAOUpgrades.weightKey(wr), JAOUpgrades.defaultWeights(wr))));
+        }
+        esrSizeWeights.clear();
+        for (com.fs.starfarer.api.combat.ShipAPI.HullSize hs : com.fs.starfarer.api.combat.ShipAPI.HullSize.values()) {
+            String key = JAOUpgrades.sizeWeightKey(hs);
+            if (key != null) esrSizeWeights.put(hs, JAOUpgrades.parseWeights(string(key, JAOUpgrades.defaultSizeWeights(hs))));
         }
         traitWeights = JAOUpgrades.parseWeights(string("jao_traitWeights", ""));
         customAi = bool("jao_customAi", true);
@@ -183,7 +191,7 @@ public class JAOSettings {
                 + ")"
                 + (customAi ? ", Custom AI on capitals" : "")
                 + ", ESR levels: order " + esrOrder + ", cap " + esrMaxLevel + " (" + esrMaxFrigate + "/" + esrMaxDestroyer + "/" + esrMaxCruiser + "/" + esrMaxCapital + "), per ship " + esrPerShip
-                + ", min gain " + esrMinGain + (esrPick.length > 0 ? ", pick " + java.util.Arrays.toString(esrPick) : "") + (esrSkip.length > 0 ? ", skip " + java.util.Arrays.toString(esrSkip) : "") + ", civilian " + java.util.Arrays.toString(esrCivilianPick) + ", weights " + esrWeights + " by role " + esrRoleWeights + ", quality max " + esrQualityMax
+                + ", min gain " + esrMinGain + (esrPick.length > 0 ? ", pick " + java.util.Arrays.toString(esrPick) : "") + (esrSkip.length > 0 ? ", skip " + java.util.Arrays.toString(esrSkip) : "") + ", civilian " + java.util.Arrays.toString(esrCivilianPick) + ", weights " + esrWeights + " by role " + esrRoleWeights + " by size " + esrSizeWeights + ", quality max " + esrQualityMax
                 + (traitWeights.isEmpty() ? "" : ", trait weights " + traitWeights)
                 + (debug ? ", debug log" : "");
     }

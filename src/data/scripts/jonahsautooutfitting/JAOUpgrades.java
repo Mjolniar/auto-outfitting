@@ -33,9 +33,11 @@ import java.util.TreeMap;
  *  - Warships: with "Upgrades for warships, in order" empty, the level whose gain in the ship's build score per credit
  *    is highest, and it has to add the minimum gain per 10,000 credits. The build score is the hull's own (its role, its
  *    planned fit); the gain is then multiplied by the upgrade's weight for the hull's role (the role's list, else the
- *    all-warships list, else 1; 0: never). A fleet upgrade (logistics, holds, sensors, conditioning) is scored on a
- *    warship only when a weight list names it. With a pick list, only the listed upgrades, the first one first, up to
- *    the cap. Civilian ships: only their own list (logistics and cargo holds by default).
+ *    all-warships list, else 1; 0: never), times the hull size's list entry (0.5.125; cruisers logistics and
+ *    conditioning 1, capitals 1.5). A fleet upgrade (logistics, holds, sensors, conditioning) is scored on a
+ *    warship only when a weight list names it; logistics and conditioning then add their fleet worth (fleetShare). With a pick list, only the listed upgrades, the first one first, up to
+ *    the cap. Civilian ships: only their own list (logistics, cargo holds and sensors by default), a level at a time
+ *    on whichever listed upgrade is lowest.
  *  - Hull quality (the "quality" id; "Improve hull quality" in the panel, on by default): ESR's multiplier on every
  *    level. One step (the market's shipyard step, up to ESR's cap or the setting) is a candidate like a level: its gain
  *    is the build score with every planned level at the next quality. Needs Heavy Industry or Orbital Works here.
@@ -183,6 +185,58 @@ final class JAOUpgrades {
         }
     }
 
+    /** The weight with the hull size's list on top: the role or all-warships weight times the size's entry (left out: 1). Pure. */
+    static float weight(String id, Map<String, Float> all, Map<String, Float> role, Map<String, Float> size) {
+        float w = weight(id, all, role);
+        return size != null && size.containsKey(id) ? w * size.get(id) : w;
+    }
+
+    /** The settings key of a hull size's weight list (null for a size without one). */
+    static String sizeWeightKey(HullSize size) {
+        if (size == null) return null;
+        switch (size) {
+            case FRIGATE: return "jao_esrWeightsFrigates";
+            case DESTROYER: return "jao_esrWeightsDestroyers";
+            case CRUISER: return "jao_esrWeightsCruisers";
+            case CAPITAL_SHIP: return "jao_esrWeightsCapitals";
+            default: return null;
+        }
+    }
+
+    /**
+     * A hull size's weights until the player sets them (0.5.125, user 12/11: logistics for fleet upkeep and conditioning
+     * for readiness spent per fight matter on capitals and cruisers). Naming a fleet upgrade here makes it a candidate on
+     * that size.
+     */
+    static String defaultSizeWeights(HullSize size) {
+        if (size == HullSize.CRUISER) return "logistics=1, conditioning=1";
+        if (size == HullSize.CAPITAL_SHIP) return "logistics=1.5, conditioning=1.5";
+        return "";
+    }
+
+    /**
+     * What a fleet upgrade at full power is worth on a warship, as a share of the ship's build score (0.5.125). The build
+     * score sees none of logistics (supply use, fuel use and supplies to recover -40%, crew -30% at full power) and only
+     * the combat side of conditioning (peak time, CR loss past it, CR per deployment), so its recovery side (CR per
+     * deployment -30%, daily CR recovery and hull repair +50%) is counted here. Holds and sensors: nothing.
+     */
+    static float fleetShare(String id) {
+        if ("logistics".equals(id)) return 0.10f;
+        if ("conditioning".equals(id)) return 0.08f;
+        return 0f;
+    }
+
+    /** The fleet worth of these levels as a share of the build score: each level's fleet share times its power. Pure. */
+    static float fleetValue(Map<String, Integer> levels, java.util.function.IntToDoubleFunction power) {
+        float v = 0f;
+        if (levels == null) return v;
+        for (Map.Entry<String, Integer> e : levels.entrySet()) {
+            float share = fleetShare(e.getKey());
+            if (share > 0f && e.getValue() != null && e.getValue() > 0) v += share * (float) power.applyAsDouble(e.getValue());
+        }
+        return v;
+    }
+
     static String pct(float quality) { return Math.round(quality * 100f) + "%"; }
 
     /** One planned purchase: an upgrade level, or a hull quality step (id QUALITY, level 0). */
@@ -318,9 +372,10 @@ final class JAOUpgrades {
             JAOFleetPlan.ShipPlan s = ships.get(i);
             try { role[i] = s.civilian ? JAORole.CIVILIAN : JAOOptimizer.roleOf(s.member.getHullSpec()); } catch (Throwable t) { role[i] = null; }
             Map<String, Float> rw = role[i] == null ? null : JAOSettings.esrRoleWeights.get(role[i]);
+            Map<String, Float> sw = s.civilian ? null : JAOSettings.esrSizeWeights.get(s.member.getHullSpec().getHullSize());
             for (int c = 0; c < u; c++) {
-                weight[i][c] = weight(ids[c], JAOSettings.esrWeights, rw);
-                named[i][c] = JAOSettings.esrWeights.containsKey(ids[c]) || (rw != null && rw.containsKey(ids[c]));
+                weight[i][c] = weight(ids[c], JAOSettings.esrWeights, rw, sw);
+                named[i][c] = JAOSettings.esrWeights.containsKey(ids[c]) || (rw != null && rw.containsKey(ids[c])) || (sw != null && sw.containsKey(ids[c]));
             }
             q0[i] = q[i] = qCell >= 0 ? JAOEsr.quality(s.member) : 0f;
         }
@@ -449,14 +504,23 @@ final class JAOUpgrades {
                     scored++;
                     return;
                 }
-                float with;
-                if (isQ) with = fleet.scoreWithUpgrades(sp, have, nextQuality(s));
-                else {
-                    Map<String, Integer> next = new LinkedHashMap<>(have);
+                float with, qNow = q[s] > 0f ? q[s] : JAOEsr.quality(sp.member), qWith = qNow;
+                Map<String, Integer> next = have;
+                if (isQ) {
+                    qWith = nextQuality(s);
+                    with = fleet.scoreWithUpgrades(sp, have, qWith);
+                } else {
+                    next = new LinkedHashMap<>(have);
                     next.put(id, plannedLevel(sp, id) + 1);
                     with = fleet.scoreWithUpgrades(sp, next, q[s]);
                 }
-                gain[s][u] = Math.max(0f, with - base[s]);
+                // 0.5.125: on a warship logistics and conditioning also count their fleet worth, which the build score leaves out
+                float fleetGain = 0f;
+                if (!sp.civilian) {
+                    final float qa = qNow, qb = qWith;
+                    fleetGain = base[s] * (fleetValue(next, l -> JAOEsr.power(l, qb)) - fleetValue(have, l -> JAOEsr.power(l, qa)));
+                }
+                gain[s][u] = Math.max(0f, with - base[s]) + Math.max(0f, fleetGain);
                 scored++;
                 return;
             }
@@ -481,9 +545,19 @@ final class JAOUpgrades {
         if (!materials && p > credits + 0.5) return 0f;
         if (u != qCell && plannedLevel(sp, ids[u]) >= JAOEsr.maxLevel() && storyPoints <= 0) return 0f;
         String[] pick = pickFor(sp);
-        if (pick.length > 0) return (1000 - Math.min(999, Arrays.asList(pick).indexOf(ids[u]))) * 1e-9f;
+        if (pick.length > 0) return listValue(Arrays.asList(pick).indexOf(ids[u]), u == qCell ? 0 : plannedLevel(sp, ids[u]), sp.civilian);
         float v = per10k(g * weight[s][u], base[s], p, JAOSettings.esrMinGain);
         return order == BEST_GAIN ? v * Math.max(1f, sp.member.getDeploymentPointsCost()) : v;
+    }
+
+    /**
+     * How good the next level of a listed upgrade is: a small value under any scored one. A warship list: by list
+     * position, so the first listed goes to its cap first. A civilian list (0.5.125): the lowest level first, then list
+     * position, so the listed upgrades go up together (a level's price grows with the level). Pure.
+     */
+    static float listValue(int index, int level, boolean spread) {
+        int rank = Math.max(0, index) + (spread ? 16 * Math.max(0, level) : 0);
+        return (10000 - Math.min(9999, rank)) * 1e-9f;
     }
 
     /** Units of a commodity a cargo holds (0 for none). */

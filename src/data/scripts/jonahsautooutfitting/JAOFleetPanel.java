@@ -271,7 +271,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
                     + " per 10,000 credits (Minimum gain per upgrade level in the settings). The upgrade weights in the settings lean each hull toward its role, like Hangars on a carrier. ")
                     + (ownCaps ? "Levels stop at your caps in the settings. " : "Levels stop at " + cap + " (ESR's maximum). ")
                     + "This only works at a friendly market with a spaceport."), 0f, g);
-            t.addPara(esc("These ship types get levels (civilian ships get " + (JAOSettings.esrCivilianPick.length > 0 ? String.join(", then ", JAOSettings.esrCivilianPick)
+            t.addPara(esc("These ship types get levels (civilian ships get " + (JAOSettings.esrCivilianPick.length > 0 ? String.join(", ", JAOSettings.esrCivilianPick) + ", a level at a time on whichever is lowest"
                     : "nothing, since Upgrades for civilian ships is empty in the settings") + "):"), 4f, g);
             boolean[] uon = {JAOUpgrades.typeOn(com.fs.starfarer.api.combat.ShipAPI.HullSize.FRIGATE, false), JAOUpgrades.typeOn(com.fs.starfarer.api.combat.ShipAPI.HullSize.DESTROYER, false),
                     JAOUpgrades.typeOn(com.fs.starfarer.api.combat.ShipAPI.HullSize.CRUISER, false), JAOUpgrades.typeOn(com.fs.starfarer.api.combat.ShipAPI.HullSize.CAPITAL_SHIP, false),

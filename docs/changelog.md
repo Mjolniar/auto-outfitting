@@ -1,5 +1,12 @@
 # Patch notes
 
+## 0.5.125 - 2026-12-11
+
+- Extra System Reloaded: Logistics and Conditioning levels are now bought for cruisers and capitals. On a warship they count for their supply, fuel, crew and readiness savings on top of the build score.
+- Extra System Reloaded: Added upgrade weights per hull size. Defaults: cruisers logistics=1, conditioning=1. Capitals logistics=1.5, conditioning=1.5. Frigates and destroyers: none.
+- Extra System Reloaded: Civilian ships get Logistics, Cargo Holds and Sensors. Each level goes to the listed upgrade with the lowest level on the ship.
+- Settings: "Upgrades for civilian ships" is a new setting with the new default. A list saved under the old setting is not carried over.
+
 ## 0.5.124 - 2026-12-10
 
 - Refit screen: Fixed the Optimize fleet button missing on ships whose weapon slot markers reach the button grid.
