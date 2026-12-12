@@ -1,5 +1,10 @@
 # Patch notes
 
+## 0.5.127 - 2026-12-11
+
+- Crab Shack: Optimize fleet plans the Longquest and the Houndslaught. Their modules get weapons, vents and capacitors from Optimize fleet and from the Autofit button.
+- Rules: Added the fit_anyway rule kind to jao_rules.csv. It lists hulls that are fitted when the hull or the variant carries the no_autofit tag.
+
 ## 0.5.126 - 2026-12-11
 
 - Extra System Reloaded: Added "Max out the rest" to the Optimize fleet panel, on by default. Once no level is worth its price, the credits left in the credit limit buy every other level, cheapest first.

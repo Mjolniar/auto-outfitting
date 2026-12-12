@@ -1075,6 +1075,7 @@ long s0 = System.nanoTime();
     static boolean noAutofit(FleetMemberAPI m) {
         try {
             String t = com.fs.starfarer.api.impl.campaign.ids.Tags.TAG_NO_AUTOFIT;
+            if (m != null && fitAnyway(m.getHullSpec())) return false;
             return m != null && ((m.getHullSpec() != null && m.getHullSpec().hasTag(t)) || (m.getVariant() != null && m.getVariant().hasTag(t)));
         } catch (Throwable t) {
             return false;
@@ -1088,10 +1089,31 @@ long s0 = System.nanoTime();
     static boolean noAutofit(ShipVariantAPI v) {
         try {
             String t = com.fs.starfarer.api.impl.campaign.ids.Tags.TAG_NO_AUTOFIT;
+            if (v != null && fitAnyway(v.getHullSpec())) return false;
             return v != null && ((v.getHullSpec() != null && v.getHullSpec().hasTag(t)) || v.hasTag(t));
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /**
+     * 0.5.127: jao_rules fit_anyway rows name hulls that are fitted although the hull or the variant carries no_autofit
+     * (Crab Shack Longquest and Houndslaught with their modules; user 12/11: their modules got no weapons).
+     */
+    static boolean fitAnyway(ShipHullSpecAPI h) {
+        try {
+            return h != null && fitAnyway(JAORatings.rules(), h.getHullId(), h.getBaseHullId(), h.getDParentHullId());
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static boolean fitAnyway(Iterable<String[]> rules, String... ids) {
+        for (String[] r : rules) {
+            if (r.length < 2 || !"fit_anyway".equals(r[0])) continue;
+            for (String id : ids) if (id != null && JAORatings.glob(r[1], id)) return true;
+        }
+        return false;
     }
 
     /** A scratch world for the ship as a restoration would leave it (the removable d-mods taken off a copy). */

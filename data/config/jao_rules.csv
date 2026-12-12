@@ -15,6 +15,7 @@ kind,id,value,note
 #       role (hull id or pattern -> Skirmisher, Flanker, Brawler, Line, Anchor, Carrier, Battle carrier, Support, Phase, Missile boat, Civilian)
 #       never_smod (hullmod id or pattern the mod never builds in as an s-mod; the player still can),
 #       drones_only (hullmod id -> when built in, its ship flies only uncrewed wings; value: exemptions split by ;, hullmod ids or $sector memory flags)
+#       fit_anyway (hull id or pattern: fitted by Optimize fleet and as a module although the hull or the variant carries the game's no_autofit tag)
 skip_slots,odyssey_ix,WS TORP,ET-IX: code-placed torpedo (slot is BUILT_IN; guard only)
 skip_slots,paragon_ix_elite,WS TORP;WS 001;WS 002,ET-IX: torpedo slot; WS 001/002 cleared on every refit by ix_missile_autoforge
 skip_slots,tigershark_ix,WS 004,ET-IX: Vampyr / Antecedent slot (real SYNERGY LARGE slot)
@@ -400,6 +401,13 @@ combat,cs_diamondBack,TAKEN_ARMOR:0.81:1,Crab Shack Diamond Back system: armor d
 combat,cs_diamondBack,TAKEN_HULL:0.81:1,"Crab Shack Diamond Back system: hull damage taken, as above"
 skip_slots,cs_longquest_lefthand,WS0001,Crab Shack: BUILT_IN slot whose weapon cs_skeletronprime sets on every ship creation (guard only)
 skip_slots,cs_longquest_righthand,WS0001,Crab Shack: as cs_longquest_lefthand
+fit_anyway,cs_longquest,,"Crab Shack Longquest: the hull carries no_autofit; its two missile mounts and its modules are ordinary mounts"
+fit_anyway,cs_longquest_leftarm,,"Crab Shack Longquest arm module: no_autofit on the hull; one large hybrid and two medium ballistic turrets, 70 OP"
+fit_anyway,cs_longquest_rightarm,,Crab Shack: as cs_longquest_leftarm
+fit_anyway,cs_longquest_lefthand,,"Crab Shack Longquest hand module: no_autofit on the hull; WS0001 stays with cs_skeletronprime (skip_slots), the other four mounts are ordinary"
+fit_anyway,cs_longquest_righthand,,Crab Shack: as cs_longquest_lefthand
+fit_anyway,cs_houndslaught,,"Crab Shack Houndslaught: the recovered ship's variant carries no_autofit; the hull has 0 OP, its weapons are on the Hound modules"
+fit_anyway,cs_houndslaught_hound,,"Crab Shack Houndslaught Hound module: the recovered variants carry no_autofit; one medium and one small ballistic mount, 38 OP"
 skip_slots,cs_locus,WS0001,Crab Shack: BUILT_IN slot that cs_locushullmod rewrites on every ship creation (guard only)
 skip_slots,cs_wake,WS0001;WS0002;WS0003,"Crab Shack Wake: cs_fluxinverter makes shield damage taken -1 and dissipation 0; AO's model cannot score it, so its weapons stay as shipped"
 role,cs_gnasher,Brawler,"Crab Shack Gnasher: 1500 hull, 2000 armor, speed 110; its defense cs_ammofeed_rightclick is flagged as a phase cloak, which makes AO detect the Phase role"
