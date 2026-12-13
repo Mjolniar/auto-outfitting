@@ -106,6 +106,8 @@ final class JAOSMods {
      * hullmod in the game: 13-20 s on a capital). Not final: the offline checks compare against an unlimited screen.
      */
     static int screenKeep = 40;
+    /** 0.5.128: how many of the best-screened sets of each size get a full search (BEAM; 1 for the first look at an s-mod change). */
+    int beamWidth = BEAM;
     /** 0.5.102: the caches below (off only in the offline checks, for the speed comparison). */
     static boolean cacheOn = true;
 
@@ -160,7 +162,7 @@ final class JAOSMods {
                     firstOrder = new ArrayList<>();
                     for (String m : top) if (screen.get(m) > JAOSearch.gain(base, 0.0005f)) firstOrder.add(m);
                 }
-                for (String m : top.subList(0, Math.min(BEAM, top.size()))) {
+                for (String m : top.subList(0, Math.min(beamWidth, top.size()))) {
                     Set<String> s = new LinkedHashSet<>(chosen);
                     s.add(m);
                     float v = full(s);
@@ -174,7 +176,7 @@ final class JAOSMods {
             List<String> keys = new ArrayList<>(next.keySet());
             keys.sort(Comparator.comparing((String k2) -> -nextScore.get(k2)).thenComparing(k2 -> k2));
             beam = new ArrayList<>();
-            for (String k2 : keys.subList(0, Math.min(BEAM, keys.size()))) {
+            for (String k2 : keys.subList(0, Math.min(beamWidth, keys.size()))) {
                 beam.add(next.get(k2));
                 scores.put(k2, nextScore.get(k2));
                 if (nextScore.get(k2) > bestScore) { bestScore = nextScore.get(k2); best = next.get(k2); }
@@ -255,6 +257,8 @@ final class JAOSMods {
 
     /** Screens run by quick() (log, offline checks). */
     int quickRun;
+    /** 0.5.128: the last quick()'s screen for each new s-mod it could take. */
+    final Map<String, Float> quickScores = new LinkedHashMap<>();
 
     /**
      * 0.5.123: a screen for Optimize fleet's s-mod changes. This planner's ship is the ship without the s-mod "off";
@@ -267,13 +271,16 @@ final class JAOSMods {
         Set<String> fromMods = without(from.mods, off);
         float best = screened(from, none, off);
         quickRun++;
+        quickScores.clear();
         for (String m : ons) {
             world.setSMods(none);
             if (!world.canAddSMod(m, without(fromMods, m))) continue;
             if (world.smodDrawback(m, without(fromMods, m)) != null) continue;
             Set<String> s = new LinkedHashSet<>();
             s.add(m);
-            best = Math.max(best, screened(from, s, off));
+            float v = screened(from, s, off);
+            quickScores.put(m, v);
+            best = Math.max(best, v);
             quickRun++;
         }
         world.setSMods(none);

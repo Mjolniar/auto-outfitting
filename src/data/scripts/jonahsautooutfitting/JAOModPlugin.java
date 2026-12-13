@@ -29,6 +29,9 @@ public class JAOModPlugin extends BaseModPlugin {
         // 0.5.97: phase reads before any ship is made (a mod's mode hullmods rewrite shared hull specs later)
         try { JAOShip.cachePhase(); }
         catch (Throwable t) { Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: couldn't read the phase hulls at load", t); }
+        // 0.5.128 (log 12/11: 0.8 s inside the first Optimize fleet click of a game session): the merged modSettings are read here
+        try { JAOCompat.warm(); }
+        catch (Throwable t) { Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: couldn't read the merged modSettings at load", t); }
     }
 
     @Override

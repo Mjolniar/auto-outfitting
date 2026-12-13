@@ -1,5 +1,15 @@
 # Patch notes
 
+## 0.5.128 - 2026-12-13
+
+- Optimize fleet: S-mod changes take fewer searches. Every change of a ship is screened first, and the changes are searched best screen first.
+- Optimize fleet: A change whose screen is out of reach of the needed gain gets no search. Its second and third new s-mods are searched when the first comes within a quarter of the needed gain.
+- Optimize fleet: Later changes of a ship screen the 8 best new s-mods of its first change.
+- Optimize fleet: Fixed a pause on the first Optimize fleet of a game session. The merged mod settings are read while the game starts.
+- Extra System Reloaded: The "none this time" line names one reason: every allowed level is bought, the credit limit can't pay the next level, or no level left is worth its price.
+- Log: A ship's module fits are written as one line for each different fit, with a count.
+- Log: A repeated list of hullmods skipped for drawbacks names the ship that had it first.
+
 ## 0.5.127 - 2026-12-11
 
 - Crab Shack: Optimize fleet plans the Longquest and the Houndslaught. Their modules get weapons, vents and capacitors from Optimize fleet and from the Autofit button.

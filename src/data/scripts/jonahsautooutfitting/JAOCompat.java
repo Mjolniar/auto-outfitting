@@ -289,6 +289,9 @@ final class JAOCompat {
         return f == null ? 0f : f;
     }
 
+    /** 0.5.128: reads the merged modSettings now (JAOModPlugin.onApplicationLoad), so the first fit of a session doesn't. */
+    static void warm() { load(); }
+
     private static void load() {
         if (loaded) return;
         loaded = true;

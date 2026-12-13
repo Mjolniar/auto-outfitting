@@ -463,7 +463,7 @@ final class JAOUpgrades {
                     if (c[1] == qCell) fillSteps++; else fillLevels++;
                     fillSpent += spent - before;
                     fillTiers[c[0]][c[1]] = FILL_UNKNOWN;
-                } else fillTiers[c[0]][c[1]] = -1;
+                } else { fillTiers[c[0]][c[1]] = -1; unpaid = true; }
                 continue;
             }
             if (order == BEST_GAIN) {
@@ -481,7 +481,7 @@ final class JAOUpgrades {
                     exhausted = true;
                     break;
                 }
-                if (!take(bs, bu)) gain[bs][bu] = -1f;
+                if (!take(bs, bu)) { gain[bs][bu] = -1f; unpaid = true; }
             } else {
                 if (shipIndex >= ships.size()) {
                     if (startFill()) continue;
@@ -497,12 +497,23 @@ final class JAOUpgrades {
                     if (r > best) { best = r; bu = u; }
                 }
                 if (bu < 0) { shipIndex++; continue; }
-                if (!take(s, bu)) gain[s][bu] = -1f;
+                if (!take(s, bu)) { gain[s][bu] = -1f; unpaid = true; }
             }
         }
         if (!exhausted) return false;
         finish();
         return true;
+    }
+
+    /** 0.5.128: the lowest price of a level the credits left couldn't pay (Integer.MAX_VALUE: none), and a purchase that couldn't be paid. */
+    private int cheapestDear = Integer.MAX_VALUE;
+    private boolean unpaid;
+
+    /** 0.5.128: why a plan bought nothing (the log line and the panel named two reasons at once). */
+    static String emptyNote(boolean fill, int cheapestDear, boolean unpaid) {
+        if (cheapestDear < Integer.MAX_VALUE) return "the credit limit can't pay the next level, the cheapest one costs " + String.format(java.util.Locale.US, "%,d", cheapestDear) + " credits";
+        if (unpaid) return "the next level couldn't be paid with the credits and materials here";
+        return fill ? "every allowed level is bought" : "no level left is worth its price";
     }
 
     /** Starts the max-out phase when it is on; false when it is off. */
@@ -527,7 +538,7 @@ final class JAOUpgrades {
                 int t = fillTiers[s][u];
                 if (t < 0) continue;
                 // credits only go down: a level they can't pay now stays out (materials are checked when it's taken)
-                if (!materials && price[s][u] > credits + 0.5) { fillTiers[s][u] = -1; continue; }
+                if (!materials && price[s][u] > credits + 0.5) { fillTiers[s][u] = -1; cheapestDear = Math.min(cheapestDear, price[s][u]); continue; }
                 if (bs < 0 || fillBefore(t, price[s][u], fillTiers[bs][bu], price[bs][bu])) { bs = s; bu = u; }
             }
         }
@@ -656,7 +667,7 @@ final class JAOUpgrades {
         int perRun = JAOSettings.esrPerShip;
         if (perRun > 0 && perShip.getOrDefault(sp.member.getId(), 0) >= perRun) return 0f;
         int p = price[s][u];
-        if (!materials && p > credits + 0.5) return 0f;
+        if (!materials && p > credits + 0.5) { cheapestDear = Math.min(cheapestDear, p); return 0f; }
         if (u != qCell && plannedLevel(sp, ids[u]) >= JAOEsr.maxLevel() && storyPoints <= 0) return 0f;
         String[] pick = pickFor(sp);
         if (pick.length > 0) return listValue(Arrays.asList(pick).indexOf(ids[u]), u == qCell ? 0 : plannedLevel(sp, ids[u]), sp.civilian);
@@ -777,7 +788,7 @@ final class JAOUpgrades {
         if (buys.isEmpty()) {
             if (ships.isEmpty()) note = "no ship of a ticked type to upgrade";
             else if (credits <= 0 && !materials) note = "the credit limit has nothing left after the rest of the plan";
-            else note = fill ? "every allowed level is bought, or the credit limit can't pay the next one" : "no level worth its price that the credit limit can still pay, or every allowed level is bought";
+            else note = emptyNote(fill, cheapestDear, unpaid);
         }
         Global.getLogger(JAOUpgrades.class).info("Auto Outfitting: upgrade levels planned: " + levels() + (qualitySteps > 0 ? " and " + qualitySteps + " hull quality steps" : "")
                 + " for " + Math.round(spent) + " credits"

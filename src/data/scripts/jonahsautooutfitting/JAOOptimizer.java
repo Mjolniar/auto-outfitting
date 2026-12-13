@@ -423,18 +423,73 @@ long s0 = System.nanoTime();
         if (JAOSettings.debug) {
             long ms = (System.nanoTime() - t0) / 1_000_000L;
             if (search != null) log(search, world, p, st, ms);
+            else if (parentFit != null) parentFit.moduleLine(hull.getHullId() + " (module)", (p.role != null ? p.role.label + "/" : "") + st.label,
+                    "same fit as the Autofit preview, reused", ms, hit.evaluations);
             else Global.getLogger(JAOOptimizer.class).info("Auto Outfitting: " + hull.getHullId() + (module ? " (module)" : "") + " "
                     + (p.role != null ? p.role.label + "/" : "") + st.label + " in " + ms + " ms: same fit as " + hit.evaluations
                     + " evaluations " + (System.currentTimeMillis() - hit.at) / 1000L + " s ago (Autofit preview), reused");
+            // 0.5.128: the modules' fits after their ship's, one line for each different fit
+            if (parentFit == null) for (String line : moduleLines()) Global.getLogger(JAOOptimizer.class).info("Auto Outfitting: " + line);
             // 0.5.95: a module's list goes to its ship or station, written once with its own
             if (parentFit != null) {
                 for (Map.Entry<String, String> e : drawbacks.entrySet()) parentFit.moduleDrawbacks.putIfAbsent(e.getKey(), e.getValue());
             } else {
                 Map<String, String> all = new LinkedHashMap<>(drawbacks);
                 for (Map.Entry<String, String> e : moduleDrawbacks.entrySet()) all.putIfAbsent(e.getKey(), e.getValue());
-                if (!all.isEmpty()) Global.getLogger(JAOOptimizer.class).info("Auto Outfitting: " + shipName() + " hullmods skipped for drawbacks: " + all);
+                if (!all.isEmpty()) Global.getLogger(JAOOptimizer.class).info("Auto Outfitting: " + drawbackLine(shipName(), all.toString(), all.size(), System.currentTimeMillis()));
             }
         }
+    }
+
+    /**
+     * 0.5.128 (log 12/11: 120 lines for the Houndslaught's 40 modules in one plan): a module's fit line goes to its ship
+     * or station, which writes one line for each different fit with how many modules have it.
+     */
+    private final Map<String, long[]> moduleLog = new LinkedHashMap<>();
+
+    void moduleLine(String head, String what, String fit, long ms, int evaluations) {
+        long[] n = moduleLog.computeIfAbsent(head + "\u0001" + what + "\u0001" + fit, k -> new long[3]);
+        n[0]++;
+        n[1] += ms;
+        n[2] += evaluations;
+    }
+
+    List<String> moduleLines() {
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, long[]> e : moduleLog.entrySet()) {
+            String[] k = e.getKey().split("\u0001", 3);
+            long[] n = e.getValue();
+            out.add(moduleLineText(k[0], k[1], k[2], n[0], n[1], n[2]));
+        }
+        moduleLog.clear();
+        return out;
+    }
+
+    static String moduleLineText(String head, String what, String fit, long count, long ms, long evaluations) {
+        return head + (count > 1 ? " x" + count : "") + " " + what + " in " + ms + " ms, " + evaluations + " evaluations; " + fit;
+    }
+
+    /** 0.5.128: drawback lists written in the last DRAWBACK_LOG_MS, list -> {ship, time}; a repeat names the first ship. */
+    private static final Map<String, Object[]> DRAWBACK_LOGGED = new LinkedHashMap<>();
+    static final long DRAWBACK_LOG_MS = 10L * 60L * 1000L;
+
+    static String drawbackLine(String ship, String list, int count, long now) {
+        synchronized (DRAWBACK_LOGGED) { return drawbackLine(ship, list, count, now, DRAWBACK_LOGGED); }
+    }
+
+    /**
+     * 0.5.128 (log 12/11: one 900-character list for each ship, 27 in one plan, most of them the same): a list written
+     * in the last ten minutes is named by the ship that had it first.
+     */
+    static String drawbackLine(String ship, String list, int count, long now, Map<String, Object[]> seen) {
+        seen.values().removeIf(v -> now - (Long) v[1] > DRAWBACK_LOG_MS);
+        Object[] hit = seen.get(list);
+        if (hit != null && !ship.equals(hit[0])) return ship + " hullmods skipped for drawbacks: " + count + ", the same list as " + hit[0];
+        if (hit == null) {
+            if (seen.size() >= 64) seen.remove(seen.keySet().iterator().next());
+            seen.put(list, new Object[]{ship, now});
+        }
+        return ship + " hullmods skipped for drawbacks: " + list;
     }
 
     /** 0.5.95: set on a module's fit; its OP-unused and drawback notes go to this fit (its ship or station). */
@@ -973,6 +1028,10 @@ long s0 = System.nanoTime();
             JAOSearch asIsFit = CHANGE_SCREEN > 0f ? asIsPlan.fit() : null;
             String bestOff = null, bestOn = null;
             float bestScore = asIs * (1f + need);
+            // 0.5.128 (log 12/11: a carrier with 6 s-mods ran 25 searches in 66 s and changed nothing; every change
+            // passed its screen): every change is screened first, then the changes are searched best screen first.
+            List<Change> changes = new ArrayList<>();
+            Map<String, Float> firstScreens = null;
             for (String off : removable) {
                 ShipVariantAPI v = current.clone();
                 v.removePermaMod(off);
@@ -991,24 +1050,52 @@ long s0 = System.nanoTime();
                     withOn.add(id);
                     if (!JAOCompat.smodLost(id, hull.getBuiltInMods(), withOn)) ons.add(id);
                 }
+                Change c = new Change();
+                c.off = off;
+                c.sm = sm;
+                c.ons = ons;
                 // with a new s-mod the change costs two (one off, one on); without, one. 0.5.60: a new one only while the
                 // ship is at or under its size cap (s-mods already on count, as the setting says)
-                boolean canBuy = changeCost + 2f * changePrice <= changeCredits && current.getSMods().size() <= full;
+                c.canBuy = changeCost + 2f * changePrice <= changeCredits && current.getSMods().size() <= full;
                 // 0.5.123 (log 12/09: a carrier with 6 s-mods took 36 to 41 s here, 4 searches for each s-mod, and
                 // changed nothing): the change is screened first with the weapons the ship's fit has now. A screen
                 // under CHANGE_SCREEN of the gain a change needs gets no search.
+                // 0.5.128 (log 12/11: 1,553 screens in one plan, about 70 for each ship with two s-mods): the first change
+                // screens every new s-mod; the next ones screen its best CHANGE_SCREEN_ONS and those it couldn't take
                 if (asIsFit != null) {
-                    float q = sm.quick(asIsFit, off, canBuy ? ons : new ArrayList<String>());
+                    c.q = sm.quick(asIsFit, off, !c.canBuy ? new ArrayList<String>() : firstScreens == null ? ons : screenOns(ons, firstScreens, CHANGE_SCREEN_ONS));
+                    if (c.canBuy && firstScreens == null) firstScreens = new LinkedHashMap<>(sm.quickScores);
                     smodScreens += sm.quickRun;
                     changesScreened++;
-                    if (q < asIs + (bestScore - asIs) * CHANGE_SCREEN) { changesSkipped++; continue; }
                 }
-                JAOSMods.Pick pick = canBuy ? sm.best(ons) : null;
-                String on = pick != null && !pick.mods.isEmpty() ? pick.mods.get(0) : null;
+                changes.add(c);
+            }
+            if (asIsFit != null) changes.sort((a, b) -> Float.compare(b.q, a.q));
+            // the most a search has added to its screen so far
+            float uplift = 0f;
+            int searched = 0;
+            for (Change c : changes) {
+                if (asIsFit != null) {
+                    if (c.q < asIs + (bestScore - asIs) * CHANGE_SCREEN) { changesSkipped++; continue; }
+                    // 0.5.128: a screen that stays under the needed score with twice the largest search gain so far gets no search
+                    if (searched > 0 && changeOutOfReach(c.q, uplift, asIs, bestScore)) { changesSkipped++; continue; }
+                }
+                JAOSMods sm = c.sm;
+                // 0.5.128: the best-screened new s-mod is searched first; the next two only when it comes close
+                sm.beamWidth = asIsFit != null ? 1 : JAOSMods.BEAM;
+                JAOSMods.Pick pick = c.canBuy ? sm.best(c.ons) : null;
                 float score = pick != null ? pick.score : sm.asIs();
+                if (pick != null && sm.beamWidth < JAOSMods.BEAM && changeWiden(score, asIs, bestScore)) {
+                    sm.beamWidth = JAOSMods.BEAM;
+                    pick = sm.best(c.ons);
+                    score = pick.score;
+                }
+                String on = pick != null && !pick.mods.isEmpty() ? pick.mods.get(0) : null;
                 smodSearches += sm.fullsRun;
                 smodScreens += sm.screensRun;
-                if (score > bestScore) { bestScore = score; bestOff = off; bestOn = on; }
+                searched++;
+                if (asIsFit != null) uplift = Math.max(uplift, score - c.q);
+                if (score > bestScore) { bestScore = score; bestOff = c.off; bestOn = on; }
             }
             if (bestOff == null) return;
             current.removePermaMod(bestOff);
@@ -1021,6 +1108,49 @@ long s0 = System.nanoTime();
             changeNotes.add("s-mod change: " + JAOSMods.name(bestOff) + (bestOn != null ? " to " + JAOSMods.name(bestOn) : " removed")
                     + " (+" + JAOSMods.pct(bestScore / asIs - 1f) + ", " + Misc.getDGSCredits((float) cost) + ")");
         }
+    }
+
+    /** 0.5.128: one s-mod change of a round: the s-mod that comes off, its planner, the new s-mods it may take, its screen. */
+    private static final class Change {
+        String off;
+        JAOSMods sm;
+        List<String> ons;
+        boolean canBuy;
+        float q = Float.NaN;
+    }
+
+    /** 0.5.128: a search is taken to add at most this many times the largest gain a search has added to its screen. */
+    static float CHANGE_REACH = 2f;
+    /** 0.5.128: the least gain over its screen a search is credited with, as a share of the gain a change needs. */
+    static float CHANGE_REACH_FLOOR = 0.1f;
+    /** 0.5.128: share of the needed gain the first new s-mod must reach before the next two are searched. */
+    static float CHANGE_WIDEN = 0.75f;
+
+    /** 0.5.128: how many of the first change's best-screened new s-mods the other changes of a round screen. */
+    static int CHANGE_SCREEN_ONS = 8;
+
+    /**
+     * 0.5.128: the new s-mods a later change of a round screens: the best "keep" of the first change's screens, and every
+     * one the first change didn't screen (it couldn't take it: a conflict with the s-mod the later change takes off).
+     */
+    static List<String> screenOns(List<String> ons, Map<String, Float> first, int keep) {
+        List<String> ranked = new ArrayList<>(first.keySet());
+        ranked.sort(java.util.Comparator.comparing((String m) -> -first.get(m)).thenComparing(m -> m));
+        Set<String> top = new java.util.HashSet<>(ranked.subList(0, Math.min(Math.max(0, keep), ranked.size())));
+        List<String> out = new ArrayList<>();
+        for (String m : ons) if (top.contains(m) || !first.containsKey(m)) out.add(m);
+        return out;
+    }
+
+    /** 0.5.128: the screen q can't reach bestScore with what searches have added to screens so far (uplift). */
+    static boolean changeOutOfReach(float q, float uplift, float asIs, float bestScore) {
+        float u = Math.max(uplift, (bestScore - asIs) * CHANGE_REACH_FLOOR);
+        return q + CHANGE_REACH * u < bestScore;
+    }
+
+    /** 0.5.128: the first new s-mod's search came close enough to the needed score for the next two to be searched. */
+    static boolean changeWiden(float score, float asIs, float bestScore) {
+        return score >= asIs + (bestScore - asIs) * CHANGE_WIDEN;
     }
 
     /** 0.5.123: the s-mod work of this fit for its log line ("" without any). */
@@ -2008,9 +2138,8 @@ long s0 = System.nanoTime();
         }
         Map<String, Float> b = new LinkedHashMap<>();
         JAOModel.evaluate(JAOModel.withFlux(s.fitShip(), vc[0], vc[1]), s.fits(), p, b);
-        StringBuilder sb = new StringBuilder("Auto Outfitting: ").append(current.getHullSpec().getHullId())
-                .append(module ? " (module)" : "").append(' ').append(p.role != null ? p.role.label + "/" : "").append(st.label).append(" in ").append(ms).append(" ms, ")
-                .append(s.evaluations).append(" evaluations").append(smodWork()).append("; ");
+        String head = current.getHullSpec().getHullId() + (module ? " (module)" : ""), what = (p.role != null ? p.role.label + "/" : "") + st.label;
+        StringBuilder sb = new StringBuilder();
         for (JAOSearch.Slot slot : s.slots) {
             JAOSearch.Cand c = slot.fixed != null ? slot.fixed : slot.pick;
             sb.append(slot.id).append('=').append(c == null ? "-" : c.w.id).append(slot.fixed != null ? "(kept)" : "").append(' ');
@@ -2024,6 +2153,8 @@ long s0 = System.nanoTime();
         if (!dmods.isEmpty()) sb.append("d-mods ").append(dmods).append(" | ");
         if (!world.captainSkills.isEmpty()) sb.append("captain skills ").append(world.captainSkills).append(" | ");
         for (Map.Entry<String, Float> e : b.entrySet()) sb.append(e.getKey()).append(' ').append(String.format(java.util.Locale.ROOT, "%.3g", e.getValue())).append(' ');
-        Global.getLogger(JAOOptimizer.class).info(sb.toString());
+        // 0.5.128: a module's line goes to its ship or station (one line for each different fit)
+        if (module && parentFit != null) { parentFit.moduleLine(head, what, sb.toString(), ms, s.evaluations); return; }
+        Global.getLogger(JAOOptimizer.class).info("Auto Outfitting: " + head + " " + what + " in " + ms + " ms, " + s.evaluations + " evaluations" + smodWork() + "; " + sb);
     }
 }
