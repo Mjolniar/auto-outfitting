@@ -280,38 +280,25 @@ final class JAOSMods {
             if (world.smodDrawback(m, without(fromMods, m)) != null) continue;
             can.add(m);
         }
-        // 0.5.131: with more than quickFull new s-mods, each gets one score first (the fit as it is with the s-mod, no
-        // hullmod re-choice), and only the best quickFull get the screen
-        Map<String, Float> est = new LinkedHashMap<>();
-        Set<String> full = new LinkedHashSet<>(can);
-        if (QUICK_FULL > 0 && can.size() > QUICK_FULL) {
-            boolean any = false;
-            for (String m : can) {
-                Set<String> s = new LinkedHashSet<>();
-                s.add(m);
-                float e = around(from, s, off, new ArrayList<String>()).objective();
-                screenEvals++;
-                est.put(m, e);
-                if (e > 0f) any = true;
-            }
-            // every estimate over the OP limit: no order to go by, so every one is screened
-            if (any) full = new LinkedHashSet<>(topBy(est, QUICK_FULL));
-        }
+        // 0.5.133: every new s-mod gets the screen, and the search of the change tries the best QUICK_FULL by screen.
+        // 0.5.131 gave each one score of the fit as it is first and screened only the best 8 by that score; at game
+        // size (about 100 hullmods) that score ranked a range s-mod 85th of 97 where its screen ranked 3rd (the
+        // hullmods that go with it only show in a screen), and 2 of 42 changes differed.
         for (String m : can) {
-            if (!full.contains(m)) { quickScores.put(m, est.get(m)); continue; }
             Set<String> s = new LinkedHashSet<>();
             s.add(m);
             float v = screened(from, s, off);
             quickScores.put(m, v);
-            quickFull.add(m);
             best = Math.max(best, v);
             quickRun++;
         }
+        Set<String> top = QUICK_FULL > 0 && can.size() > QUICK_FULL ? new LinkedHashSet<>(topBy(quickScores, QUICK_FULL)) : null;
+        for (String m : can) if (top == null || top.contains(m)) quickFull.add(m);
         world.setSMods(none);
         return best;
     }
 
-    /** 0.5.131: how many new s-mods of a change get the screen after the one-score estimate (0: all, as before). */
+    /** 0.5.133: how many new s-mods the search of a change tries, the best by screen (0: all, as before 0.5.131). */
     static int QUICK_FULL = 8;
     /** 0.5.131: the hullmod shortlist of a screen (JAOSearch.modShortlist; 0: every hullmod in every round, as before). */
     static int SCREEN_SHORTLIST = 12;

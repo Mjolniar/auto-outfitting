@@ -58,6 +58,22 @@ public class JAOAutofitPlugin extends CoreAutofitPlugin {
             super.doFit(current, target, maxSMods, delegate);
             return;
         }
+        // 0.5.133: the dialog's preview runs in frame steps (JAOPreview); this call then returns with the loadout as it is
+        try {
+            final JAOStyle fitStyle = style;
+            if (JAOPreview.take(this, previewSig(current, target, maxSMods, delegate, style), () -> {
+                final ShipVariantAPI work = current.clone();
+                return () -> {
+                    fittedWeapons.clear();
+                    fittedFighters.clear();
+                    new JAOOptimizer(this, work, maxSMods, delegate, fitStyle).run();
+                };
+            })) return;
+        } catch (Throwable t) {
+            if (t instanceof JAOCoop.Cancelled) throw (JAOCoop.Cancelled) t;
+            JAOPreview.enabled = false;
+            Global.getLogger(JAOAutofitPlugin.class).warn("Auto Outfitting: the preview fit couldn't run in frame steps; it runs in one step for this session", t);
+        }
         ShipVariantAPI before = null;
         try { before = current.clone(); }
         catch (Throwable t) { Global.getLogger(JAOAutofitPlugin.class).warn("Auto Outfitting: couldn't copy " + current.getHullSpec().getHullId() + "'s loadout before the Optimal fit", t); }
@@ -108,6 +124,26 @@ public class JAOAutofitPlugin extends CoreAutofitPlugin {
                 }
             }
         }
+    }
+
+    /** 0.5.133: what a preview request is: the ship and its loadout, the goal, the style, the boxes and the settings. */
+    private String previewSig(ShipVariantAPI current, ShipVariantAPI target, int maxSMods, AutofitPluginDelegate delegate, JAOStyle style) {
+        String member = "-";
+        try { if (delegate.getFleetMember() != null) member = String.valueOf(delegate.getFleetMember().getId()); } catch (Throwable ignored) { }
+        return member + " " + JAOFleetPlan.variantSig(current) + " goal " + (target == null ? "-" : target.getHullVariantId() + "/" + target.getDisplayName())
+                + " " + style + " " + maxSMods + " " + optionSig() + " " + JAOSettings.loads;
+    }
+
+    /** 0.5.133: the Autofit dialog asks for this every frame while it is open; a preview fit in frame steps gets its slice here. */
+    @Override
+    public int getCreditCost() {
+        try { JAOPreview.tick(this); }
+        catch (Throwable t) {
+            if (t instanceof JAOCoop.Cancelled) throw (JAOCoop.Cancelled) t;
+            JAOPreview.enabled = false;
+            Global.getLogger(JAOAutofitPlugin.class).warn("Auto Outfitting: a preview fit step failed; preview fits run in one step for this session", t);
+        }
+        return super.getCreditCost();
     }
 
     /**

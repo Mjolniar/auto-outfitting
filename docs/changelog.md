@@ -1,5 +1,11 @@
 # Patch notes
 
+## 0.5.133 - 2026-12-13
+
+- Autofit: The preview of an Optimal fit runs in steps of about 8 ms a frame. The preview shows the current loadout and a progress line until the fit is ready.
+- Autofit: A click on another goal, a box or another ship ends the running fit. Confirm finishes the running fit and applies it.
+- Optimize fleet: Fixed the s-mod change planner passing over the best change on some ships with many hullmods to choose from. Every new s-mod gets the screen, and the search of a change tries the 8 best by screen.
+
 ## 0.5.132 - 2026-12-13
 
 - Optimize fleet: A second plan of the same fleet takes each ship's first-pass plan from the run before. The ship, its captain, augments, the stock, the credits, the options and the settings must be the same, and the plan must score the same.

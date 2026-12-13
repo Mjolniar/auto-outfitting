@@ -397,18 +397,12 @@ final class JAOFleetPlan {
                     PlanDelegate kd = delegate(s.member, withoutTakenItems(s, hullmods));
                     kd.maxPrice = creditsLeft;
                     keptKey = keptKey(s, kd, others);
-                    Kept k = keptKey == null ? null : keptGet(keptKey);
-                    String again = null;
-                    if (k == null) again = keptDiff(LAST.get(s.member.getId()), keptKey);
-                    else if (!same(score(k.plan, others, s.member), k.score)) { again = "score"; k = null; }
-                    else if (!takeKept(kd, k.used)) { again = "an item of the plan is gone"; k = null; }
-                    if (again != null) Global.getLogger(JAOFleetPlan.class).info("Auto Outfitting: " + s.name + " is planned again (changed: " + again + ")");
+                    Kept k = keptLookup(s.name, s.member.getId(), keptKey, kd, pv -> score(pv, others, s.member));
                     if (k != null) {
                         kept = k;
                         d = kd;
                         v = k.plan.clone();
                         keptHits++;
-                        Global.getLogger(JAOFleetPlan.class).info("Auto Outfitting: " + s.name + ": the plan made " + (System.currentTimeMillis() - k.at) / 1000L + " s ago is used again");
                     }
                 } catch (Throwable t) {
                     if (t instanceof JAOCoop.Cancelled) throw (JAOCoop.Cancelled) t;
@@ -485,18 +479,7 @@ final class JAOFleetPlan {
                 // 0.5.132: kept for the next run (not a ship with modules: its module variants are fitted in place by later passes)
                 if (asFitted != null) {
                     try {
-                        Kept k = new Kept();
-                        k.key = keptKey;
-                        k.memberId = s.member.getId();
-                        k.plan = asFitted;
-                        k.used = usedSig(d.used);
-                        k.score = score(asFitted, others, s.member);
-                        k.smodPlan = o.smodPlan;
-                        k.smodsRemoved = new ArrayList<>(o.smodsRemoved);
-                        k.smodsBought = new ArrayList<>(o.smodsBought);
-                        k.changeNotes = new ArrayList<>(o.changeNotes);
-                        k.changeCost = o.changeCost;
-                        if (k.score > 0f) keptPut(k);
+                        keptPut(keptOf(keptKey, s.member.getId(), asFitted, d.used, score(asFitted, others, s.member), o.smodPlan, o.smodsRemoved, o.smodsBought, o.changeNotes, o.changeCost));
                     } catch (Throwable t) {
                         if (t instanceof JAOCoop.Cancelled) throw (JAOCoop.Cancelled) t;
                         Global.getLogger(JAOFleetPlan.class).warn("Auto Outfitting: couldn't keep " + s.name + "'s plan for the next run", t);
@@ -771,6 +754,8 @@ final class JAOFleetPlan {
     }
 
     static synchronized void keptPut(Kept k) {
+        // a plan with no score can't be checked at its next use
+        if (k == null || k.key == null || !(k.score > 0f)) return;
         KEPT.remove(k.key);
         KEPT.put(k.key, k);
         if (k.memberId != null) { if (LAST.size() > 512) LAST.clear(); LAST.put(k.memberId, k.key); }
@@ -779,6 +764,39 @@ final class JAOFleetPlan {
             it.next();
             it.remove();
         }
+    }
+
+    /**
+     * The kept plan for this key, with its items taken from d's stock (d.used); null when the ship must be planned:
+     * no plan under the key, a plan that scores differently now, or one whose items are not all in stock.
+     */
+    static Kept keptLookup(String name, String memberId, String key, PlanDelegate d, java.util.function.ToDoubleFunction<ShipVariantAPI> score) {
+        if (key == null) return null;
+        Kept k = keptGet(key);
+        String again = null;
+        if (k == null) again = keptDiff(LAST.get(memberId), key);
+        else if (!same((float) score.applyAsDouble(k.plan), k.score)) { again = "score"; k = null; }
+        else if (!takeKept(d, k.used)) { again = "an item of the plan is gone"; k = null; }
+        if (again != null) Global.getLogger(JAOFleetPlan.class).info("Auto Outfitting: " + name + " is planned again (changed: " + again + ")");
+        if (k != null) Global.getLogger(JAOFleetPlan.class).info("Auto Outfitting: " + name + ": the plan made " + (System.currentTimeMillis() - k.at) / 1000L + " s ago is used again");
+        return k;
+    }
+
+    /** A first-pass plan as it is kept: the loadout as the fit left it, its items, its score and its s-mod records. */
+    static Kept keptOf(String key, String memberId, ShipVariantAPI plan, List<Object> used, float score, JAOSMods.Plan smodPlan,
+                       java.util.Collection<String> smodsRemoved, java.util.Collection<String> smodsBought, java.util.Collection<String> changeNotes, double changeCost) {
+        Kept k = new Kept();
+        k.key = key;
+        k.memberId = memberId;
+        k.plan = plan;
+        k.used = usedSig(used);
+        k.score = score;
+        k.smodPlan = smodPlan;
+        k.smodsRemoved = new ArrayList<>(smodsRemoved);
+        k.smodsBought = new ArrayList<>(smodsBought);
+        k.changeNotes = new ArrayList<>(changeNotes);
+        k.changeCost = changeCost;
+        return k;
     }
 
     /** Two scores of the same fit under the same conditions (relative difference under 1e-4). Pure. */
@@ -816,7 +834,7 @@ final class JAOFleetPlan {
         return true;
     }
 
-    private static String variantSig(ShipVariantAPI v) {
+    static String variantSig(ShipVariantAPI v) {
         StringBuilder k = new StringBuilder(512);
         k.append(v.getHullSpec().getHullId()).append(' ').append(new java.util.TreeSet<>(v.getHullMods())).append(new java.util.TreeSet<>(v.getSMods()))
                 .append(new java.util.TreeSet<>(v.getSModdedBuiltIns())).append(new java.util.TreeSet<>(v.getPermaMods())).append(new java.util.TreeSet<>(v.getSuppressedMods()));
@@ -837,41 +855,57 @@ final class JAOFleetPlan {
     private String keptKey(ShipPlan s, PlanDelegate d, JAOFleetMix others) {
         try {
             FleetMemberAPI m = s.member;
-            StringBuilder k = new StringBuilder(8192);
-            k.append("ship: ").append(m.getId()).append(' ').append(variantSig(variantOf.apply(m))).append('\n');
-            k.append("hullmods offered: ").append(new java.util.TreeSet<>(d.hullmods)).append('\n');
+            StringBuilder k = new StringBuilder(512);
+            String ship = m.getId() + " " + variantSig(variantOf.apply(m));
             com.fs.starfarer.api.characters.PersonAPI cap = d.captainSet ? d.captain : m.getCaptain();
-            k.append("captain: ").append(d.captainSet).append(' ').append(cap == null ? "-" : cap.getId()).append(' ').append(JAOOptimizer.skillSig(cap == null ? null : cap.getStats()))
-                    .append(" player ").append(JAOOptimizer.skillSig(Global.getSector().getPlayerStats())).append(' ').append(Global.getSector().getPlayerStats().getStoryPoints()).append('\n');
-            k.append("augments: ").append(d.augments == null ? "-" : new java.util.TreeSet<>(d.augments).toString());
+            k.append(d.captainSet).append(' ').append(cap == null ? "-" : cap.getId()).append(' ').append(JAOOptimizer.skillSig(cap == null ? null : cap.getStats()))
+                    .append(" player ").append(JAOOptimizer.skillSig(Global.getSector().getPlayerStats())).append(' ').append(Global.getSector().getPlayerStats().getStoryPoints());
+            String captain = k.toString();
+            k.setLength(0);
+            k.append(d.augments == null ? "-" : new java.util.TreeSet<>(d.augments).toString());
             if (JAOEsr.present()) { try { k.append(" on ").append(new java.util.TreeSet<>(JAOEsr.installed(m))).append(" quality ").append(JAOEsr.quality(m)); } catch (Throwable t) { return null; } }
-            k.append('\n');
-            k.append("run: ").append(storyPoints).append(' ').append(creditsLeft).append(' ').append(buying).append(' ').append(smods).append(' ').append(changeSmods)
+            String augments = k.toString();
+            k.setLength(0);
+            k.append(storyPoints).append(' ').append(creditsLeft).append(' ').append(buying).append(' ').append(smods).append(' ').append(changeSmods)
                     .append(' ').append(changeSmods && JAOFleetOptions.canChangeSmods(m) ? JAOFleetOptions.changePrice(m.getHullSpec().getHullSize()) : -1f)
                     .append(' ').append(fit).append(' ').append(market == null ? "-" : market.getId()).append(' ').append(tradeMode)
-                    .append(" waited ").append(JAOSMods.waitedDays(m.getId(), false)).append('\n');
-            k.append("fleet: ").append(others.ships).append(' ').append(others.describe()).append('\n');
-            List<String> pool = new ArrayList<>();
-            for (AvailableWeapon w : d.getAvailableWeapons()) if (w.getQuantity() > 0) pool.add(w.getId() + "@" + w.getPrice() + "/" + JAOOptimizer.source(w) + " x" + w.getQuantity());
-            java.util.Collections.sort(pool);
-            k.append("weapon stock: ").append(pool).append('\n');
-            pool.clear();
-            for (AvailableFighter f : d.getAvailableFighters()) if (f.getQuantity() > 0) pool.add(f.getId() + "@" + f.getPrice() + "/" + JAOOptimizer.source(f) + " x" + f.getQuantity());
-            java.util.Collections.sort(pool);
-            k.append("wing stock: ").append(pool).append('\n');
+                    .append(" waited ").append(JAOSMods.waitedDays(m.getId(), false));
+            String run = k.toString();
             // the mod's own per-save options and records (Optimize fleet's boxes, locks, waits), whatever they are
             Map<String, String> own = new java.util.TreeMap<>();
             for (Map.Entry<String, Object> e : Global.getSector().getPersistentData().entrySet()) {
                 // the ship's own wait is on the run line; the whole record changes when any ship starts or stops waiting
                 if (e.getKey() != null && e.getKey().startsWith("jao_") && !JAOSMods.WAITS.equals(e.getKey())) own.put(e.getKey(), String.valueOf(e.getValue()));
             }
-            k.append("save options: ").append(own).append('\n');
-            k.append("settings: ").append(JAOSettings.loads).append(' ').append(JAOSettings.summary()).append('\n');
-            return k.toString();
+            return keptKeyOf(ship, d.hullmods, captain, augments, run, others.ships + " " + others.describe(), d.getAvailableWeapons(), d.getAvailableFighters(),
+                    own, JAOSettings.loads + " " + JAOSettings.summary());
         } catch (Throwable t) {
             if (t instanceof JAOCoop.Cancelled) throw (JAOCoop.Cancelled) t;
             return null;
         }
+    }
+
+    /** The key's lines from what keptKey read. No game calls beyond the stock entries' own getters. */
+    static String keptKeyOf(String ship, java.util.Collection<String> hullmodsOffered, String captain, String augments, String run, String fleet,
+                            List<AvailableWeapon> weapons, List<AvailableFighter> fighters, Map<String, String> saveOptions, String settings) {
+        StringBuilder k = new StringBuilder(8192);
+        k.append("ship: ").append(ship).append('\n');
+        k.append("hullmods offered: ").append(new java.util.TreeSet<>(hullmodsOffered)).append('\n');
+        k.append("captain: ").append(captain).append('\n');
+        k.append("augments: ").append(augments).append('\n');
+        k.append("run: ").append(run).append('\n');
+        k.append("fleet: ").append(fleet).append('\n');
+        List<String> pool = new ArrayList<>();
+        for (AvailableWeapon w : weapons) if (w.getQuantity() > 0) pool.add(w.getId() + "@" + w.getPrice() + "/" + JAOOptimizer.source(w) + " x" + w.getQuantity());
+        java.util.Collections.sort(pool);
+        k.append("weapon stock: ").append(pool).append('\n');
+        pool.clear();
+        for (AvailableFighter f : fighters) if (f.getQuantity() > 0) pool.add(f.getId() + "@" + f.getPrice() + "/" + JAOOptimizer.source(f) + " x" + f.getQuantity());
+        java.util.Collections.sort(pool);
+        k.append("wing stock: ").append(pool).append('\n');
+        k.append("save options: ").append(new java.util.TreeMap<>(saveOptions)).append('\n');
+        k.append("settings: ").append(settings).append('\n');
+        return k.toString();
     }
 
     private float score(ShipVariantAPI v, JAOFleetMix others, FleetMemberAPI member) {
