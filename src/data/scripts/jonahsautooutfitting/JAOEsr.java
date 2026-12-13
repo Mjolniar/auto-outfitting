@@ -163,7 +163,8 @@ final class JAOEsr {
 
     /** ESR's own hullmod and owner tag on the ship's current variant (HullmodSync.sync). */
     static void sync(FleetMemberAPI m) {
-        try { sync.invoke(m); } catch (Throwable ignored) { }
+        try { sync.invoke(m); }
+        catch (Throwable t) { Global.getLogger(JAOEsr.class).warn("Auto Outfitting: Extra System Reloaded didn't sync " + m.getShipName(), t); }
     }
 
     /**

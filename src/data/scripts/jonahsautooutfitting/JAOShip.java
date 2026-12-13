@@ -736,8 +736,8 @@ final class JAOShip implements JAOSearch.World {
      * or always with an Interdictor Array.
      */
     private boolean shieldEffGate(String mod) {
-        for (String[] r : JAORatings.rules()) {
-            if (!r[0].equals("shield_eff_min") || !r[1].equals(mod)) continue;
+        for (String[] r : JAORatings.rulesOf("shield_eff_min")) {
+            if (!r[1].equals(mod)) continue;
             String[] v = r[2].split(";");
             for (int i = 1; i < v.length; i++) if (!v[i].trim().isEmpty() && work.hasHullMod(v[i].trim())) return true;
             try { return shieldEffNow > Float.parseFloat(v[0].trim()); } catch (RuntimeException e) { return true; }
@@ -747,8 +747,8 @@ final class JAOShip implements JAOSearch.World {
 
     /** shield_eff_min against the hull's own shield (0.5.51): false when the base shield is already at or below the limit. */
     private boolean shieldEffPossible(String mod, Set<String> mods) {
-        for (String[] r : JAORatings.rules()) {
-            if (!r[0].equals("shield_eff_min") || !r[1].equals(mod)) continue;
+        for (String[] r : JAORatings.rulesOf("shield_eff_min")) {
+            if (!r[1].equals(mod)) continue;
             String[] v = r[2].split(";");
             for (int i = 1; i < v.length; i++) {
                 String x = v[i].trim();
@@ -867,7 +867,7 @@ final class JAOShip implements JAOSearch.World {
 
     /** A jao_rules row of this kind names a hullmod on the ship (0.5.49: no_shield). */
     boolean ruleOn(String kind) {
-        for (String[] r : JAORatings.rules()) if (r[0].equals(kind) && work.hasHullMod(r[1])) return true;
+        for (String[] r : JAORatings.rulesOf(kind)) if (work.hasHullMod(r[1])) return true;
         return false;
     }
 
@@ -926,7 +926,7 @@ final class JAOShip implements JAOSearch.World {
      */
     boolean paidOrFree(String mod) {
         boolean listed = false;
-        for (String[] r : JAORatings.rules()) if (r[0].equals("paid_install") && r[1].equals(mod)) { listed = true; break; }
+        for (String[] r : JAORatings.rulesOf("paid_install")) if (r[1].equals(mod)) { listed = true; break; }
         if (!listed) return true;
         try {
             FleetMemberAPI m = delegate.getFleetMember();
@@ -1475,7 +1475,7 @@ final class JAOShip implements JAOSearch.World {
     @Override
     public String smodDrawback(String mod, Set<String> mods) {
         if (KNOWN_DRAWBACKS.containsKey(mod)) return KNOWN_DRAWBACKS.get(mod);
-        for (String[] r : JAORatings.rules()) if (r[0].equals("drawback") && r[1].equals(mod)) return r[2].isEmpty() ? "combat drawback" : r[2];
+        for (String[] r : JAORatings.rulesOf("drawback")) if (r[1].equals(mod)) return r[2].isEmpty() ? "combat drawback" : r[2];
         JSONObject row = JAORatings.hullmods().get(mod);
         if (row != null && "TRUE".equalsIgnoreCase(row.optString("smodPenalty"))) return "s-mod penalty";
         Set<String> base = new java.util.LinkedHashSet<>(mods);
@@ -1514,7 +1514,7 @@ final class JAOShip implements JAOSearch.World {
     String drawback(String mod, Set<String> mods) {
         if (KNOWN_DRAWBACKS.containsKey(mod)) return KNOWN_DRAWBACKS.get(mod);
         // drawbacks only combat shows (0.5.49, jao_rules drawback)
-        for (String[] r : JAORatings.rules()) if (r[0].equals("drawback") && r[1].equals(mod)) return r[2].isEmpty() ? "combat drawback" : r[2];
+        for (String[] r : JAORatings.rulesOf("drawback")) if (r[1].equals(mod)) return r[2].isEmpty() ? "combat drawback" : r[2];
         try {
             setMods(mods);
             refresh();

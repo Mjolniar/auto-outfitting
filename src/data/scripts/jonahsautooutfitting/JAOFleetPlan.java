@@ -631,7 +631,12 @@ final class JAOFleetPlan {
      */
     private void keepOwn(FleetMemberAPI m) {
         Map<String, Integer> w = new java.util.TreeMap<>(), f = new java.util.TreeMap<>();
-        try { addOwnGear(m, variantOf.apply(m), w, f); } catch (Throwable ignored) { return; }
+        try { addOwnGear(m, variantOf.apply(m), w, f); }
+        catch (Throwable t) {
+            // 0.5.129: said in the log (the ship's gear then stays in the shared stock, and mounts planned from it stay empty)
+            Global.getLogger(JAOFleetPlan.class).warn("Auto Outfitting: couldn't take " + m.getShipName() + "'s own weapons and LPCs out of the plan's stock", t);
+            return;
+        }
         for (Map.Entry<String, Integer> e : w.entrySet()) {
             int n = e.getValue();
             AvailableWeapon last = null;

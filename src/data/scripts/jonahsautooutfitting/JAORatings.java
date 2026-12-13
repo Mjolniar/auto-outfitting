@@ -54,6 +54,7 @@ public class JAORatings {
         effects = null;
         hullmods = null;
         rules = null;
+        byKind = null;
         tiers = null;
         refs = null;
     }
@@ -706,6 +707,26 @@ public class JAORatings {
         return systems;
     }
 
+    /** 0.5.129: the rows by kind (a fit scanned every row several times for each hullmod set it scored). */
+    private static volatile Map<String, List<String[]>> byKind;
+
+    static Map<String, List<String[]>> indexByKind(List<String[]> rows) {
+        Map<String, List<String[]>> m = new java.util.HashMap<>();
+        for (String[] r : rows) m.computeIfAbsent(r[0], k -> new ArrayList<>()).add(r);
+        return m;
+    }
+
+    /** 0.5.129: the rows of one kind, in file order. */
+    static List<String[]> rulesOf(String kind) {
+        Map<String, List<String[]>> m = byKind;
+        if (m == null) {
+            m = indexByKind(rules());
+            byKind = m;
+        }
+        List<String[]> l = m.get(kind);
+        return l == null ? java.util.Collections.<String[]>emptyList() : l;
+    }
+
     static List<String[]> rules() {
         if (rules != null) return rules;
         rules = new ArrayList<>();
@@ -749,7 +770,7 @@ public class JAORatings {
 
     /** Ids (or prefix/suffix patterns with *) listed under kind. */
     static boolean ruleMatches(String kind, String id) {
-        for (String[] r : rules()) if (r[0].equals(kind) && glob(r[1], id)) return true;
+        for (String[] r : rulesOf(kind)) if (glob(r[1], id)) return true;
         return false;
     }
 

@@ -1311,6 +1311,8 @@ long s0 = System.nanoTime();
         boolean fragments = current.hasHullMod("fragment_swarm");
         // 0.5.97: weapon sizes that need the PD hint while a hullmod is on (jao_rules pd_only_size)
         Set<String> pdOnly = JAOCompat.pdOnlySizes(current.getHullMods(), JAORatings.rules());
+        // 0.5.129: one never_use answer for each weapon id (it was asked again for every mount the weapon fits)
+        Map<String, Boolean> skipMemo = new HashMap<>();
         List<JAOSearch.Slot> slots = new ArrayList<>();
         // degrees from the bow to each weapon mount's arc, for how much of its fire reaches the main target
         Map<JAOSearch.Slot, Float> offs = new java.util.IdentityHashMap<>();
@@ -1365,7 +1367,7 @@ long s0 = System.nanoTime();
                     if (m.ownedOnly && w.getPrice() > 0f && (!planning || w.getSubmarket() != null)) continue;
                     if (spec.hasTag("fragment") && !fragments) continue;
                     if (!pdOnly.isEmpty() && spec.getSize() != null && pdOnly.contains(spec.getSize().name()) && !spec.getAIHints().contains(AIHints.PD)) continue;
-                    if (skipped(spec.getWeaponId())) continue;
+                    if (skipMemo.computeIfAbsent(spec.getWeaponId(), JAOOptimizer::skipped)) continue;
                     // unguided missiles and strike weapons need to face the bow (CoreAutofitPlugin.getPossibleWeapons)
                     if ((spec.getType() == WeaponType.MISSILE || spec.getAIHints().contains(AIHints.STRIKE)) && !spec.getAIHints().contains(AIHints.DO_NOT_AIM)) {
                         if (offAxis > 45f || (!spec.getAIHints().contains(AIHints.GUIDED_POOR) && offAxis > 20f)) continue;

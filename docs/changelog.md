@@ -1,5 +1,13 @@
 # Patch notes
 
+## 0.5.129 - 2026-12-13
+
+- Optimize fleet: Rules from jao_rules.csv are indexed by kind. A fit reads one kind's rows where it read the whole file.
+- Optimize fleet: The never_use check runs once for each weapon in a fit.
+- Optimize fleet: A hullmod that needs an item is left off when the item check fails.
+- Log: Added warnings for a failed read of the ships in storage, a failed Extra System Reloaded sync, and a failed read of the story points spent on removed s-mods.
+- Log: Added a warning when a ship's own weapons and LPCs can't be taken out of the plan's stock.
+
 ## 0.5.128 - 2026-12-13
 
 - Optimize fleet: S-mod changes take fewer searches. Every change of a ship is screened first, and the changes are searched best screen first.

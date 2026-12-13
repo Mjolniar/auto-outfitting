@@ -661,7 +661,10 @@ final class JAOFleetApply {
         try {
             if (storage != null && storage.getMothballedShips() != null)
                 for (FleetMemberAPI m : storage.getMothballedShips().getMembersListCopy()) stillStored.add(m.getId());
-        } catch (Throwable ignored) { }
+        } catch (Throwable t) {
+            // 0.5.129: said in the log (the stored ships then keep their gear, and mounts planned from it stay empty)
+            Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: Optimize fleet couldn't read the ships in storage; their weapons and LPCs stay on them", t);
+        }
         for (FleetMemberAPI m : stored) {
             if (!stillStored.contains(m.getId())) continue;
             try {
@@ -881,10 +884,10 @@ final class JAOFleetApply {
         }
         // the screen's save can write over ESR's hullmod on the shown ship: ESR syncs the changed ships again
         if (augments != null) {
-            try { augments.resync(); } catch (Throwable ignored) { }
+            try { augments.resync(); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: Extra System Reloaded didn't sync the ships with new augments", t); }
         }
         if (upgrades != null) {
-            try { upgrades.resync(); } catch (Throwable ignored) { }
+            try { upgrades.resync(); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: Extra System Reloaded didn't sync the ships with new upgrade levels", t); }
         }
         purgeBlankLpcs();
         JAOCompat.purgeLpcs();
@@ -1163,14 +1166,22 @@ final class JAOFleetApply {
         return newS.size();
     }
 
+    private static final Set<String> ITEM_CHECK_FAILED = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
     /** The item a hullmod needs is in cargo (or storage here, when used) beyond what this ship's other changes take. */
     private boolean itemThere(String id, FleetMemberAPI m, ShipVariantAPI v) {
         try {
             HullModSpecAPI spec = Global.getSettings().getHullModSpec(id);
             if (spec == null || spec.getEffect() == null || spec.getEffect().getRequiredItem() == null) return true;
-            return com.fs.starfarer.api.impl.campaign.HullModItemManager.getInstance().isRequiredItemAvailable(id, m, v, storage != null ? market : null);
         } catch (Throwable t) {
             return true;
+        }
+        try {
+            return com.fs.starfarer.api.impl.campaign.HullModItemManager.getInstance().isRequiredItemAvailable(id, m, v, storage != null ? market : null);
+        } catch (Throwable t) {
+            // 0.5.129: a check that fails counts as "no item" (it counted as "item there"), said once for each hullmod
+            if (ITEM_CHECK_FAILED.add(id)) Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: couldn't check the item " + id + " needs; it isn't added", t);
+            return false;
         }
     }
 
@@ -1225,6 +1236,7 @@ final class JAOFleetApply {
                 }
             }
         } catch (Throwable t) {
+            Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: couldn't read the story points spent on removed s-mods; no bonus XP is counted for them", t);
             sp = 0f;
         }
         return new float[]{sp, gained};
@@ -1274,6 +1286,7 @@ final class JAOFleetApply {
                 }
             }
         } catch (Throwable t) {
+            Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: couldn't read the story points spent on " + s.name + "'s removed s-mods; no bonus XP is given for them", t);
             sp = 0f;
         }
         for (String x : s.smodsRemoved) v.removePermaMod(x);
