@@ -54,6 +54,16 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     static final String[] TYPE_KEYS = {JAOFleetOptions.SMODS_FRIGATES, JAOFleetOptions.SMODS_DESTROYERS, JAOFleetOptions.SMODS_CRUISERS,
             JAOFleetOptions.SMODS_CAPITALS, JAOFleetOptions.SMODS_CIVILIAN};
     TooltipMakerAPI status;
+    /** 0.5.130: what Plan fleet reads first (stored ships, shop restock), a few a frame; null once the plan has started. */
+    JAOFleetApply.Prep prep;
+    /** 0.5.130: Apply to all ships is running, a few ships a frame (JAOFleetApply.applyStep). */
+    boolean applying;
+    private float sinceApply;
+    /** Milliseconds of a frame the apply and the Plan fleet reads may use. */
+    static final long FRAME_MS = 8L;
+    /** 0.5.130: the planning time line, kept over the Less and More clicks (they don't change it). */
+    private String eta;
+    private boolean etaKeep;
 
     JAOFleetPanel(java.util.function.Supplier<JAOFleetApply> starter, Object refit, Runnable close, Runnable analysis, boolean overlay) {
         super(close, overlay);
@@ -74,11 +84,37 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     @Override String title() { return "Optimize fleet"; }
     @Override float width() { return W; }
     @Override float height() { return H; }
-    @Override String progress() { return job == null ? "" : job.progress(); }
+    static JAOFleetApply start(Object refit, JAOFleetApply.Prep prep) {
+        try {
+            return new JAOFleetApply(refit, prep);
+        } catch (Throwable t) {
+            Global.getLogger(JAOFleetPanel.class).error("Auto Outfitting: Optimize fleet couldn't start", t);
+            return null;
+        }
+    }
+
+    @Override String progress() { return prep != null ? prep.progress() : job == null ? "" : job.progress(); }
 
     @Override
     boolean work() {
-        if (setup || job == null) return true;
+        if (setup) return true;
+        if (prep != null) {
+            boolean read = true;
+            try {
+                read = prep.step(FRAME_MS);
+            } catch (Throwable t) {
+                Global.getLogger(JAOFleetPanel.class).error("Auto Outfitting: Optimize fleet couldn't read the stored ships and shops in steps", t);
+                prep = null;
+                job = starter.get();
+                return job == null;
+            }
+            if (!read) return false;
+            JAOFleetApply.Prep p = prep;
+            prep = null;
+            job = start(refit, p);
+            return job == null;
+        }
+        if (job == null) return true;
         try {
             return job.step(25L);
         } catch (Throwable t) {
@@ -156,7 +192,8 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         TooltipMakerAPI t = scroller(W - 20f, H - 70f);
         t.addSectionHeading(title(), Alignment.MID, 0f);
         t.addPara("These settings are just for this save. Plan fleet shows you every change before anything happens, and nothing actually changes until you hit Apply to all ships.", 6f, g);
-        String eta = planTime(market, shops, hasStorage);
+        if (!etaKeep) eta = planTime(market, shops, hasStorage);
+        etaKeep = false;
         if (eta != null) t.addPara("With what you've got here right now, planning should take %s. It learns how fast your PC is from every run, so this gets more accurate over time.", 4f, g, h, eta);
 
         t.addSectionHeading("Weapons and LPCs", Alignment.MID, 10f);
@@ -551,7 +588,53 @@ final class JAOFleetPanel extends JAOOverlayPanel {
 
     @Override void closing() { cancelJob(); }
 
+    /** 0.5.130: an apply that is under way is finished in this call (the panel is closing: nothing is left half done). */
+    private void finishApply() {
+        if (!applying) return;
+        applying = false;
+        if (job == null) return;
+        try {
+            job.apply();
+        } catch (Throwable t) {
+            Global.getLogger(JAOFleetPanel.class).error("Auto Outfitting: Optimize fleet failed while applying", t);
+        }
+    }
+
+    private void status(String text, Color color) {
+        remove(status);
+        status = element(W - 20f, 34f, false, 10f, H - 90f);
+        status.addPara(esc(text), 0f, color);
+    }
+
+    @Override
+    public void advance(float amount) {
+        super.advance(amount);
+        if (!applying) return;
+        if (job == null) { applying = false; return; }
+        boolean done;
+        try {
+            done = job.applyStep(FRAME_MS);
+        } catch (Throwable t) {
+            Global.getLogger(JAOFleetPanel.class).error("Auto Outfitting: Optimize fleet failed while applying", t);
+            applying = false;
+            status("Something went wrong part way (see starsector.log).", Misc.getNegativeHighlightColor());
+            return;
+        }
+        if (done) {
+            applying = false;
+            status(job.applyMsg + ".", Misc.getPositiveHighlightColor());
+            return;
+        }
+        sinceApply += amount;
+        if (sinceApply >= 0.2f) {
+            sinceApply = 0f;
+            status(job.applyProgress() + " ...", Misc.getHighlightColor());
+        }
+    }
+
     private void cancelJob() {
+        finishApply();
+        prep = null;
         if (job != null) {
             try { job.fleet.cancel(); } catch (Throwable ignored) { }
         }
@@ -566,6 +649,8 @@ final class JAOFleetPanel extends JAOOverlayPanel {
 
     @Override
     public void buttonPressed(Object id) {
+        // 0.5.130: while the apply runs only Close answers (it finishes the apply first)
+        if (applying && !"close".equals(id)) return;
         if ("close".equals(id)) {
             cancelJob();
             close.run();
@@ -576,10 +661,18 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             if ("plan".equals(id)) {
                 setup = false;
                 failed = false;
-                job = starter.get();
+                job = null;
+                try {
+                    prep = new JAOFleetApply.Prep();
+                } catch (Throwable t) {
+                    Global.getLogger(JAOFleetPanel.class).error("Auto Outfitting: Optimize fleet couldn't read the stored ships and shops in steps", t);
+                    prep = null;
+                    job = starter.get();
+                }
                 rebuild();
             } else if ("budgetDown".equals(id) || "budgetUp".equals(id)) {
                 JAOFleetOptions.stepBudget("budgetUp".equals(id) ? 1 : -1);
+                etaKeep = true;
                 rebuild();
             } else if ("storage".equals(id) && storageBox != null) JAOFleetOptions.set(JAOFleetOptions.USE_STORAGE, storageBox.isChecked());
             else if ("stored".equals(id) && storedBox != null) JAOFleetApply.setStripStored(storedBox.isChecked());
@@ -619,18 +712,11 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             failed = false;
             rebuild();
         } else if ("apply".equals(id) && apply != null && apply.isEnabled() && job != null) {
+            // 0.5.130: a few ships a frame from advance(); the button stays off, so a second click does nothing
             apply.setEnabled(false);
-            String msg;
-            boolean ok = true;
-            try {
-                msg = job.apply();
-            } catch (Throwable t) {
-                Global.getLogger(JAOFleetPanel.class).error("Auto Outfitting: Optimize fleet failed while applying", t);
-                msg = "Something went wrong part way (see starsector.log)";
-                ok = false;
-            }
-            if (status == null) status = element(W - 20f, 34f, false, 10f, H - 90f);
-            status.addPara(esc(msg) + ".", 0f, ok ? Misc.getPositiveHighlightColor() : Misc.getNegativeHighlightColor());
+            applying = true;
+            sinceApply = 0f;
+            status("Working on it ...", Misc.getHighlightColor());
         }
     }
 }

@@ -16,7 +16,8 @@ import java.util.Map;
 final class JAORefl {
     static final MethodHandle GET_METHOD, GET_METHODS, INVOKE, NAME;
     static final Object NONE = new Object();
-    static final Map<String, Object> METHODS = new HashMap<>();
+    /** 0.5.130: by class, then name (it was one map keyed by a "class#name" string built on every call). */
+    static final Map<Class<?>, Map<String, Object>> METHODS = new java.util.IdentityHashMap<>();
     static final Map<Class<?>, Boolean> SYNC = new HashMap<>();
 
     static {
@@ -76,11 +77,12 @@ final class JAORefl {
 
     /** A public no-argument method by name, cached per class (NONE when there is none). */
     static Object method(Class<?> c, String name) {
-        String key = c.getName() + "#" + name;
-        Object m = METHODS.get(key);
+        Map<String, Object> of = METHODS.get(c);
+        if (of == null) { of = new HashMap<>(); METHODS.put(c, of); }
+        Object m = of.get(name);
         if (m == null) {
             try { m = (Object) GET_METHOD.invoke(c, name, new Class<?>[0]); } catch (Throwable t) { m = NONE; }
-            METHODS.put(key, m);
+            of.put(name, m);
         }
         return m;
     }

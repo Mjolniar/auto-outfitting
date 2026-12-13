@@ -97,21 +97,24 @@ final class JAOShops {
     /** Shops at this market you can buy from now, in the market's order; storage and shops closed to you are left out. */
     static List<Shop> at(MarketAPI market, CoreUIAPI ui) { return at(market, ui, true); }
 
+    /** One submarket's stock updated, as the game does when the player opens it (0.5.130: its own call, one a frame from JAOFleetApply.Prep). */
+    static void refresh(SubmarketAPI sub) {
+        try {
+            if (sub.getPlugin() == null) return;
+            sub.getPlugin().updateCargoPrePlayerInteraction();
+            com.fs.starfarer.api.campaign.listeners.ListenerUtil.reportSubmarketCargoAndShipsUpdated(sub);
+        } catch (Throwable t) {
+            Global.getLogger(JAOShops.class).warn("Auto Outfitting: couldn't update the shop " + sub.getSpecId(), t);
+        }
+    }
+
     /** refresh false: only which shops there are (0.5.60: the settings view no longer restocks every shop on each redraw). */
     static List<Shop> at(MarketAPI market, CoreUIAPI ui, boolean refresh) {
         List<Shop> out = new ArrayList<>();
         if (market == null || market.isPlanetConditionMarketOnly()) return out;
         // the stock as the refit screen's weapon picker sees it: every submarket updated first (a shop not opened yet
         // has no cargo, and one not visited for a month has old stock)
-        if (refresh) for (SubmarketAPI sub : market.getSubmarketsCopy()) {
-            try {
-                if (sub.getPlugin() == null) continue;
-                sub.getPlugin().updateCargoPrePlayerInteraction();
-                com.fs.starfarer.api.campaign.listeners.ListenerUtil.reportSubmarketCargoAndShipsUpdated(sub);
-            } catch (Throwable t) {
-                Global.getLogger(JAOShops.class).warn("Auto Outfitting: couldn't update the shop " + sub.getSpecId(), t);
-            }
-        }
+        if (refresh) for (SubmarketAPI sub : market.getSubmarketsCopy()) refresh(sub);
         for (SubmarketAPI sub : market.getSubmarketsCopy()) {
             try {
                 SubmarketPlugin plugin = sub.getPlugin();

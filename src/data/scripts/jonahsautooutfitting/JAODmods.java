@@ -176,20 +176,75 @@ final class JAODmods {
      */
     static List<Repair> plan(List<JAOFleetPlan.ShipPlan> ships, int partsHave, double creditsLeft, boolean restoreHere,
                              java.util.function.Predicate<JAOFleetPlan.ShipPlan> skip, Scorer scorer) {
-        List<JAOFleetPlan.ShipPlan> cand = new ArrayList<>();
-        List<List<String>> dm = new ArrayList<>();
-        // 0.5.77: ships picked in the panel are the only ones repaired (the type boxes then don't matter); none picked: the types
-        java.util.Set<String> picks = JAOFleetOptions.repairPicks();
-        boolean only = false;
-        for (JAOFleetPlan.ShipPlan s : ships) if (s.plan != null && picked(picks, s.member.getId(), s.plan)) { only = true; break; }
-        for (JAOFleetPlan.ShipPlan s : ships) {
-            if (s.plan == null || s.locked || s.keep || (skip != null && skip.test(s))) continue;
-            if (only ? !picks.contains(s.member.getId()) : !JAOFleetOptions.repairType(s.member.getHullSpec().getHullSize(), s.civilian)) continue;
-            List<String> d = JAOOptimizer.removableDmods(s.plan);
-            if (d.isEmpty()) continue;
-            cand.add(s);
-            dm.add(d);
+        Scoring sc = new Scoring(ships, skip, scorer);
+        sc.step(Long.MAX_VALUE);
+        return plan(sc, partsHave, creditsLeft, restoreHere);
+    }
+
+    /**
+     * 0.5.130: the scoring half of plan() (one score for each candidate ship and one for each of its d-mods), a few scores
+     * a frame; before, Plan fleet ran them all in the frame the plan finished.
+     */
+    static final class Scoring {
+        final List<JAOFleetPlan.ShipPlan> cand = new ArrayList<>();
+        final List<List<String>> dm = new ArrayList<>();
+        final float[] with;
+        final float[][] without;
+        private final Scorer scorer;
+        private int i, k = -1;
+        boolean done;
+
+        Scoring(List<JAOFleetPlan.ShipPlan> ships, java.util.function.Predicate<JAOFleetPlan.ShipPlan> skip, Scorer scorer) {
+            this.scorer = scorer;
+            // 0.5.77: ships picked in the panel are the only ones repaired (the type boxes then don't matter); none picked: the types
+            java.util.Set<String> picks = JAOFleetOptions.repairPicks();
+            boolean only = false;
+            for (JAOFleetPlan.ShipPlan s : ships) if (s.plan != null && picked(picks, s.member.getId(), s.plan)) { only = true; break; }
+            for (JAOFleetPlan.ShipPlan s : ships) {
+                if (s.plan == null || s.locked || s.keep || (skip != null && skip.test(s))) continue;
+                if (only ? !picks.contains(s.member.getId()) : !JAOFleetOptions.repairType(s.member.getHullSpec().getHullSize(), s.civilian)) continue;
+                List<String> d = JAOOptimizer.removableDmods(s.plan);
+                if (d.isEmpty()) continue;
+                cand.add(s);
+                dm.add(d);
+            }
+            with = new float[cand.size()];
+            without = new float[cand.size()][];
+            done = cand.isEmpty();
         }
+
+        /** Scores for about budgetMs; true once every score is in. */
+        boolean step(long budgetMs) {
+            long end = budgetMs >= 1_000_000L ? Long.MAX_VALUE : System.nanoTime() + budgetMs * 1_000_000L;
+            while (!done) {
+                JAOFleetPlan.ShipPlan s = cand.get(i);
+                List<String> d = dm.get(i);
+                if (k < 0) {
+                    try { with[i] = scorer == null ? 0f : scorer.score(s, s.plan); } catch (Throwable ignored) { }
+                    without[i] = new float[d.size()];
+                } else {
+                    without[i][k] = with[i];
+                    try {
+                        if (scorer != null && with[i] > 0f) {
+                            ShipVariantAPI v = s.plan.clone();
+                            DModManager.removeDMod(v, d.get(k));
+                            without[i][k] = scorer.score(s, v);
+                        }
+                    } catch (Throwable ignored) { }
+                }
+                if (++k >= d.size()) { k = -1; if (++i >= cand.size()) done = true; }
+                if (System.nanoTime() >= end) break;
+            }
+            return done;
+        }
+
+        String progress() { return "Checking d-mod repairs (" + Math.min(i + 1, cand.size()) + " of " + cand.size() + ")"; }
+    }
+
+    /** The repairs that fit, from finished scores. */
+    static List<Repair> plan(Scoring sc, int partsHave, double creditsLeft, boolean restoreHere) {
+        List<JAOFleetPlan.ShipPlan> cand = sc.cand;
+        List<List<String>> dm = sc.dm;
         int n = cand.size();
         float[][] gain = new float[n][];
         int[] ppd = new int[n];
@@ -200,21 +255,9 @@ final class JAODmods {
             ppd[i] = partsPerDmod(s.member.getHullSpec());
             base[i] = baseValue(s.member.getHullSpec());
             gain[i] = new float[d.size()];
-            float with = 0f;
-            try { with = scorer == null ? 0f : scorer.score(s, s.plan); } catch (Throwable ignored) { }
             boolean flag = false;
             try { flag = s.member.isFlagship(); } catch (Throwable ignored) { }
-            for (int k = 0; k < d.size(); k++) {
-                float without = with;
-                try {
-                    if (scorer != null && with > 0f) {
-                        ShipVariantAPI v = s.plan.clone();
-                        DModManager.removeDMod(v, d.get(k));
-                        without = scorer.score(s, v);
-                    }
-                } catch (Throwable ignored) { }
-                gain[i][k] = value(with, without, dp(s.member), flag);
-            }
+            for (int k = 0; k < d.size(); k++) gain[i][k] = value(sc.with[i], sc.without[i][k], dp(s.member), flag);
         }
         float mult = 1.2f, per = 1.2f;
         try { mult = Global.getSettings().getFloat("baseRestoreCostMult"); per = Global.getSettings().getFloat("baseRestoreCostMultPerDMod"); } catch (Throwable ignored) { }

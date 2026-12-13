@@ -1,5 +1,14 @@
 # Patch notes
 
+## 0.5.130 - 2026-12-13
+
+- Optimize fleet: Apply to all ships changes a few ships each frame, within about 8 ms a frame. The panel shows the step and the ship count.
+- Optimize fleet: Apply to all ships, Settings and Fleet analysis do nothing while the apply runs. Close finishes the apply first.
+- Optimize fleet: The change list and the d-mod repair scores after the plan are worked out a few ships each frame.
+- Optimize fleet: Plan fleet reads the ships in storage and updates the shops a few each frame before the plan starts.
+- Optimize fleet: The planning time line is kept over the Less and More clicks.
+- Refit screen: Method lookups are cached by class.
+
 ## 0.5.129 - 2026-12-13
 
 - Optimize fleet: Rules from jao_rules.csv are indexed by kind. A fit reads one kind's rows where it read the whole file.

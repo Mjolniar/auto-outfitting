@@ -116,6 +116,13 @@ abstract class JAOOverlayPanel implements CustomUIPanelPlugin {
         parts.clear();
     }
 
+    /** 0.5.130: takes one element off the current view (a status line that is written again). */
+    void remove(UIComponentAPI c) {
+        if (c == null) return;
+        try { inner.removeComponent(c); } catch (Throwable ignored) { }
+        parts.remove(c);
+    }
+
     /** A Close button in the bottom left (panels without other buttons). */
     void closeButton() {
         TooltipMakerAPI buttons = element(width() - 20f, 40f, false, 10f, height() - 50f);

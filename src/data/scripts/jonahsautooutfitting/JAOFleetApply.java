@@ -154,13 +154,107 @@ final class JAOFleetApply {
     float crMax;
     boolean summarized, applied;
 
-    JAOFleetApply(Object refit) {
+    /**
+     * 0.5.130: what the Plan fleet click reads before the plan starts, a few a frame: the ships in storage here ("Strip
+     * stored ships") and the shops' restock. Both ran inside the constructor, in the frame of the click.
+     */
+    static final class Prep {
+        final MarketAPI market;
+        final boolean storageOff;
+        final CargoAPI storage;
+        final List<FleetMemberAPI> stored = new ArrayList<>();
+        /** Weapons and LPCs on the stored ships (id -> count). */
+        final Map<String, Integer> w = new TreeMap<>(), f = new TreeMap<>();
+        int storedItems;
+        boolean storedAway, done;
+        private List<FleetMemberAPI> queue = new ArrayList<>();
+        private List<com.fs.starfarer.api.campaign.econ.SubmarketAPI> subs = new ArrayList<>();
+        private int at, phase;
+
+        Prep() {
+            market = dockedMarket();
+            storageOff = !JAOFleetOptions.useStorage();
+            storage = market != null && !storageOff && Misc.playerHasStorageAccess(market) ? Misc.getStorageCargo(market) : null;
+            // ships in this market's storage (0.5.53, user 11/15: the weapons on ships parked at the home base get used): with
+            // "Strip stored ships" ticked their weapons and LPCs join the stock and come off on Apply; what the fleet doesn't
+            // use goes to storage as items. Locked ships keep theirs.
+            if (stripStored() && !storageOff) {
+                if (storage == null) storedAway = true;
+                else {
+                    try {
+                        com.fs.starfarer.api.campaign.FleetDataAPI sd = storage.getMothballedShips();
+                        if (sd != null) queue = sd.getMembersListCopy();
+                    } catch (Throwable t) {
+                        Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: couldn't read the ships in storage", t);
+                    }
+                }
+            }
+            if (market != null && !market.isPlanetConditionMarketOnly() && (JAOFleetOptions.buyLegal() || JAOFleetOptions.buyBlack())) subs = market.getSubmarketsCopy();
+        }
+
+        /** Everything in one call. */
+        static Prep whole() {
+            Prep p = new Prep();
+            p.step(Long.MAX_VALUE);
+            return p;
+        }
+
+        /** Reads for about budgetMs; true once everything is read. */
+        boolean step(long budgetMs) {
+            long end = budgetMs >= 1_000_000L ? Long.MAX_VALUE : System.nanoTime() + budgetMs * 1_000_000L;
+            while (!done) {
+                if (phase == 0) {
+                    if (at < queue.size()) scan(queue.get(at++));
+                    else { phase = 1; at = 0; }
+                } else if (at < subs.size()) JAOShops.refresh(subs.get(at++));
+                else done = true;
+                if (System.nanoTime() >= end) break;
+            }
+            return done;
+        }
+
+        private void scan(FleetMemberAPI m) {
+            try {
+                if (m == null || m.isFighterWing() || m.getVariant() == null || JAOLocks.locked(m) || JAOOptimizer.noAutofit(m)) return;
+                Map<String, Integer> sw = new TreeMap<>(), sf = new TreeMap<>();
+                try {
+                    JAOFleetPlan.addMountedWithModules(m.getVariant(), sw, sf);
+                } catch (Throwable t) {
+                    Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: couldn't read the stored ship " + m.getShipName() + "; left as it is", t);
+                    return;
+                }
+                int n = 0;
+                for (int x : sw.values()) n += x;
+                for (int x : sf.values()) n += x;
+                if (n == 0) return;
+                stored.add(m);
+                storedItems += n;
+                for (Map.Entry<String, Integer> e : sw.entrySet()) w.merge(e.getKey(), e.getValue(), Integer::sum);
+                for (Map.Entry<String, Integer> e : sf.entrySet()) f.merge(e.getKey(), e.getValue(), Integer::sum);
+            } catch (Throwable t) {
+                // as before the split: the ships after this one are left as they are
+                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: couldn't read the ships in storage", t);
+                at = queue.size();
+            }
+        }
+
+        String progress() { return progress(phase, at, queue.size(), subs.size()); }
+
+        static String progress(int phase, int at, int ships, int shops) {
+            return phase == 0 ? "Reading the ships in storage (" + Math.min(at + 1, ships) + " of " + ships + ")"
+                    : "Updating the shops (" + Math.min(at + 1, shops) + " of " + shops + ")";
+        }
+    }
+
+    JAOFleetApply(Object refit) { this(refit, Prep.whole()); }
+
+    JAOFleetApply(Object refit, Prep p) {
         this.refit = refit;
         CampaignFleetAPI pf = Global.getSector().getPlayerFleet();
         cargo = pf.getCargo();
-        market = dockedMarket();
-        storageOff = !JAOFleetOptions.useStorage();
-        storage = market != null && !storageOff && Misc.playerHasStorageAccess(market) ? Misc.getStorageCargo(market) : null;
+        market = p.market;
+        storageOff = p.storageOff;
+        storage = p.storage;
         int[] civ = new int[1];
         List<FleetMemberAPI> members = pf.getFleetData().getMembersListCopy();
         List<FleetMemberAPI> ships = JAOFleetPlan.combatShips(members, civ);
@@ -171,37 +265,12 @@ final class JAOFleetApply {
         Map<String, Integer> w = new TreeMap<>(), f = new TreeMap<>();
         JAOFleetPlan.addCargo(cargo, w, f);
         if (storage != null) JAOFleetPlan.addCargo(storage, w, f);
-        // ships in this market's storage (0.5.53, user 11/15: the weapons on ships parked at the home base get used): with
-        // "Strip stored ships" ticked their weapons and LPCs join the stock and come off on Apply; what the fleet doesn't
-        // use goes to storage as items. Locked ships keep theirs.
-        if (stripStored() && !storageOff) {
-            if (storage == null) storedAway = true;
-            else {
-                try {
-                    com.fs.starfarer.api.campaign.FleetDataAPI sd = storage.getMothballedShips();
-                    if (sd != null) for (FleetMemberAPI m : sd.getMembersListCopy()) {
-                        if (m == null || m.isFighterWing() || m.getVariant() == null || JAOLocks.locked(m) || JAOOptimizer.noAutofit(m)) continue;
-                        Map<String, Integer> sw = new TreeMap<>(), sf = new TreeMap<>();
-                        try {
-                            JAOFleetPlan.addMountedWithModules(m.getVariant(), sw, sf);
-                        } catch (Throwable t) {
-                            Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: couldn't read the stored ship " + m.getShipName() + "; left as it is", t);
-                            continue;
-                        }
-                        int n = 0;
-                        for (int x : sw.values()) n += x;
-                        for (int x : sf.values()) n += x;
-                        if (n == 0) continue;
-                        stored.add(m);
-                        storedItems += n;
-                        for (Map.Entry<String, Integer> e : sw.entrySet()) w.merge(e.getKey(), e.getValue(), Integer::sum);
-                        for (Map.Entry<String, Integer> e : sf.entrySet()) f.merge(e.getKey(), e.getValue(), Integer::sum);
-                    }
-                } catch (Throwable t) {
-                    Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: couldn't read the ships in storage", t);
-                }
-            }
-        }
+        // the ships in this market's storage and what they carry, read by Prep
+        storedAway = p.storedAway;
+        stored.addAll(p.stored);
+        storedItems = p.storedItems;
+        for (Map.Entry<String, Integer> e : p.w.entrySet()) w.merge(e.getKey(), e.getValue(), Integer::sum);
+        for (Map.Entry<String, Integer> e : p.f.entrySet()) f.merge(e.getKey(), e.getValue(), Integer::sum);
         // 0.5.105: a civilian logistics plan never fits its modules, so their gear stays theirs (it was offered to the warships too)
         for (FleetMemberAPI m : planned) JAOFleetPlan.addOwnGear(m, live(m, false), w, f);
         // 0.5.81 (user 11/23): one of every weapon (and wing, from Hub II) the Reverse Engineering Hub here hasn't done is set
@@ -241,7 +310,8 @@ final class JAOFleetApply {
         tradeMode = mode;
         // the panel's own ticks (0.5.57); "Build in s-mods" follows the Autofit box until it's set on the panel
         smods = JAOFleetOptions.smods();
-        shops = market == null ? new ArrayList<>() : JAOShops.at(market, ui, JAOFleetOptions.buyLegal() || JAOFleetOptions.buyBlack());
+        // 0.5.130: Prep has restocked the shops when one of the buy boxes is ticked
+        shops = market == null ? new ArrayList<>() : JAOShops.at(market, ui, false);
         buyLegal = JAOFleetOptions.buyLegal();
         buyBlack = JAOFleetOptions.buyBlack();
         int owned = weapons.size() + fighters.size();
@@ -303,6 +373,7 @@ final class JAOFleetApply {
         if (officers != null && !officers.done) return officers.progress();
         if (upgrades != null && !upgrades.done) return upgrades.progress();
         if (traits != null && !traits.done && fleet.done) return traits.progress();
+        if (fleet.done && !summarized) return dmodScoring != null && !dmodScoring.done ? dmodScoring.progress() : "Listing the changes (" + Math.min(sumAt + 1, fleet.ships.size()) + " of " + fleet.ships.size() + ")";
         return augments != null && !augments.done ? augments.progress() : fleet.progress();
     }
 
@@ -367,7 +438,7 @@ final class JAOFleetApply {
             return false;
         }
         if (!fleet.done && !fleet.step(budgetMs)) return false;
-        if (!summarized) summarize();
+        if (!summarized && !summarizeStep(budgetMs)) return false;
         // 0.5.114: ESR upgrade levels last, from what the credit limit has left after shop items, s-mod changes and repairs
         if (upgradesOn && upgrades == null) {
             try {
@@ -474,13 +545,40 @@ final class JAOFleetApply {
         return d == null || d.getInteractionTarget() == null ? null : d.getInteractionTarget().getMarket();
     }
 
-    /** What applying changes, ship by ship. */
-    private void summarize() {
+    private final Map<String, Integer> sumShop = new TreeMap<>(), sumNeed = new TreeMap<>(), sumHave = new TreeMap<>();
+    private int sumAt;
+    private boolean sumRepairsFailed;
+    /** 0.5.130: the d-mod repair scores, a few a frame (JAODmods.Scoring). */
+    private JAODmods.Scoring dmodScoring;
+
+    /**
+     * What applying changes, ship by ship. 0.5.130: in slices (a few ships a frame, then the d-mod repair scores, then the
+     * totals); it was one call in the frame the plan finished. True once the summary is ready.
+     */
+    private boolean summarizeStep(long budgetMs) {
+        long end = budgetMs >= 1_000_000L ? Long.MAX_VALUE : System.nanoTime() + budgetMs * 1_000_000L;
+        while (sumAt < fleet.ships.size()) {
+            summarizeShip(fleet.ships.get(sumAt++));
+            if (System.nanoTime() >= end) return false;
+        }
+        if (repairOn && !sumRepairsFailed) {
+            try {
+                if (dmodScoring == null) dmodScoring = new JAODmods.Scoring(fleet.ships, null, (s, v) -> fleet.scoreVariant(s.member, v));
+                if (!dmodScoring.step(budgetMs)) return false;
+            } catch (Throwable t) {
+                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: couldn't plan the d-mod repairs", t);
+                repairs = new ArrayList<>();
+                sumRepairsFailed = true;
+            }
+        }
+        summarizeEnd();
         summarized = true;
-        Map<String, Integer> shopUnits = new TreeMap<>();
-        Map<String, Integer> need = new TreeMap<>(), have = new TreeMap<>();
-        for (JAOFleetPlan.ShipPlan s : fleet.ships) {
-            if (s.plan == null) continue;
+        return true;
+    }
+
+    private void summarizeShip(JAOFleetPlan.ShipPlan s) {
+        {
+            if (s.plan == null) return;
             ShipVariantAPI now = live(s.member, false);
             Change c = new Change(s);
             c.weapons = diffWeapons(now, s.plan);
@@ -538,21 +636,23 @@ final class JAOFleetApply {
                 if (c.cr >= 0.005f) { crShips++; crMax = Math.max(crMax, c.cr); }
             }
             changes.add(c);
-            countFitted(s.plan, need);
-            countFitted(now, have);
+            countFitted(s.plan, sumNeed);
+            countFitted(now, sumHave);
             for (Object o : s.used) {
                 if (JAOShops.shopOf(o) == null) continue;
                 String key = (o instanceof AvailableFighter ? "f:" : "w:") + (o instanceof AvailableFighter ? ((AvailableFighter) o).getId() : ((AvailableWeapon) o).getId());
-                shopUnits.merge(key, 1, Integer::sum);
+                sumShop.merge(key, 1, Integer::sum);
             }
         }
+    }
+
+    private void summarizeEnd() {
         // 0.5.75: d-mod repairs come last, from what the plan left of the credit limit. 0.5.78: the ship on the refit screen is
         // repaired too, on the screen's own copy (as the screen's repair does), which the screen saves at the end of Apply
-        if (repairOn) {
+        if (repairOn && !sumRepairsFailed && dmodScoring != null) {
             try {
                 double left = limitLeft();
-                repairs = JAODmods.plan(fleet.ships, JAODmods.partsHave(cargo, storage != null ? market : null), left, JAODmods.restoreHere(market), null,
-                        (s, v) -> fleet.scoreVariant(s.member, v));
+                repairs = JAODmods.plan(dmodScoring, JAODmods.partsHave(cargo, storage != null ? market : null), left, JAODmods.restoreHere(market));
                 for (JAODmods.Repair r : repairs) {
                     if (r.how == JAODmods.WITH_PARTS) repairParts += r.parts; else repairCredits += r.credits;
                 }
@@ -567,10 +667,10 @@ final class JAOFleetApply {
             }
         }
         // what has to come out of storage: the plan's items beyond what the ships and cargo already hold
-        for (Map.Entry<String, Integer> e : need.entrySet()) {
+        for (Map.Entry<String, Integer> e : sumNeed.entrySet()) {
             String id = e.getKey();
             int inCargo = id.startsWith("f:") ? cargo.getNumFighters(id.substring(2)) : cargo.getNumWeapons(id.substring(2));
-            fromStorage += Math.max(0, e.getValue() - have.getOrDefault(id, 0) - inCargo - shopUnits.getOrDefault(id, 0));
+            fromStorage += Math.max(0, e.getValue() - sumHave.getOrDefault(id, 0) - inCargo - sumShop.getOrDefault(id, 0));
         }
     }
 
@@ -620,44 +720,113 @@ final class JAOFleetApply {
 
     // ------------------------------------------------------------------ apply
 
-    /** Refits every planned ship to its plan. Returns what happened. */
+    // ------------------------------------------------------------------ apply
+    // 0.5.130: the apply runs in slices, whole ships until the frame's budget is used up (it was one call: a long frame on
+    // a big fleet or with many stored ships). The steps and their order are the one-call apply's.
+    private int apPhase, apAt;
+    private boolean applyDone;
+    /** What the apply did, once applyStep returns true. */
+    String applyMsg = "";
+    private final Map<String, Integer> off = new TreeMap<>(), used = new TreeMap<>();
+    private int missing, built, ships, crCharged, moved, strippedStored, boughtNow, augmentsPlaced, repaired, partsUsed, repairSpent,
+            levelsBought, stepsBought, traitsChanged, traitsKept;
+    private float crTaken, spentNow, levelsSpent;
+    private final List<JAOFleetPlan.ShipPlan> todo = new ArrayList<>();
+    /** Away from a market: each ship's variant as it was, so the game can charge the refit's CR once it's done. */
+    private final Map<FleetMemberAPI, ShipVariantAPI> was = new IdentityHashMap<>();
+    private final Set<String> stillStored = new java.util.HashSet<>();
+    private final List<FleetMemberAPI> done = new ArrayList<>();
+    private MutableCharacterStatsAPI ps;
+
+    /** Refits every planned ship to its plan in one call (what is left of it, after applyStep calls). Returns what happened. */
     String apply() {
-        if (applied) return "Already applied";
+        if (applyDone) return "Already applied";
+        while (!applyStep(Long.MAX_VALUE)) { }
+        return applyMsg;
+    }
+
+    /** Applies for about budgetMs; true once everything is done (applyMsg says what happened). */
+    boolean applyStep(long budgetMs) {
+        long end = budgetMs >= 1_000_000L ? Long.MAX_VALUE : System.nanoTime() + budgetMs * 1_000_000L;
+        while (!applyDone) {
+            try {
+                applyUnit();
+            } catch (Throwable t) {
+                // as the one-call apply: the rest is left undone
+                applyDone = true;
+                applyMsg = "Something went wrong part way (see starsector.log)";
+                throw t;
+            }
+            if (System.nanoTime() >= end) break;
+        }
+        return applyDone;
+    }
+
+    static final int AP_STRIP = 1, AP_STORED = 2, AP_BUY = 3, AP_FIT = 4, AP_REPAIR = 6;
+
+    private void applyUnit() {
+        switch (apPhase) {
+            case 0: applyBegin(); applyNext(); break;
+            case AP_STRIP: if (apAt < todo.size()) applyStripPlanned(todo.get(apAt++)); else { applyReadStored(); applyNext(); } break;
+            case AP_STORED: if (apAt < stored.size()) applyStripStored(stored.get(apAt++)); else applyNext(); break;
+            case AP_BUY: if (apAt < todo.size()) applyBuy(todo.get(apAt++)); else applyNext(); break;
+            case AP_FIT: if (apAt < todo.size()) applyFit(todo.get(apAt++)); else applyNext(); break;
+            case 5: applyAugments(); applyNext(); break;
+            case AP_REPAIR: if (apAt < repairs.size()) applyRepair(repairs.get(apAt++)); else applyNext(); break;
+            case 7: applyUpgrades(); applyNext(); break;
+            case 8: applyTraits(); applyNext(); break;
+            default: applyMsg = applyEnd(); applyDone = true;
+        }
+    }
+
+    private void applyNext() { apPhase++; apAt = 0; }
+
+    /** The panel's line while applyStep runs. */
+    String applyProgress() { return applyProgress(apPhase, apAt, todo.size(), stored.size(), repairs.size()); }
+
+    static String applyProgress(int phase, int at, int ships, int storedShips, int repairs) {
+        switch (phase) {
+            case AP_STRIP: return "Taking weapons and LPCs off the ships (" + Math.min(at + 1, ships) + " of " + ships + ")";
+            case AP_STORED: return "Stripping the stored ships (" + Math.min(at + 1, storedShips) + " of " + storedShips + ")";
+            case AP_BUY: return "Buying weapons and LPCs (" + Math.min(at + 1, ships) + " of " + ships + ")";
+            case AP_FIT: return "Fitting the ships (" + Math.min(at + 1, ships) + " of " + ships + ")";
+            case AP_REPAIR: return "Removing d-mods (" + Math.min(at + 1, repairs) + " of " + repairs + ")";
+            default: return phase < AP_STRIP ? "Moving officers" : "Finishing up";
+        }
+    }
+
+    private void applyBegin() {
         applied = true;
-        Map<String, Integer> off = new TreeMap<>(), used = new TreeMap<>();
-        int missing = 0, built = 0, ships = 0;
-        List<JAOFleetPlan.ShipPlan> todo = new ArrayList<>();
         for (Change c : changes) if (c.any() && !c.ship.locked) todo.add(c.ship);
         // away from a market: each ship's variant as it was, so the game can charge the refit's CR once it's done (the
         // ship on the refit screen pays through the screen's own save)
-        Map<FleetMemberAPI, ShipVariantAPI> was = new IdentityHashMap<>();
         if (fieldRefit) for (JAOFleetPlan.ShipPlan s : todo) if (!shown(s.member)) was.put(s.member, s.member.getVariant().clone());
-        int crCharged = 0;
-        float crTaken = 0f;
         // 0. officers move first (the plan is for the ships under their new captains)
-        int moved = 0;
         if (officers != null) {
             try { moved = officers.apply(); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't move the officers", t); }
         }
-        // 1. everything off the planned ships into cargo (each item as it comes off, so nothing is lost if one fails)
-        for (JAOFleetPlan.ShipPlan s : todo) {
-            try {
-                ShipVariantAPI v = live(s.member, true);
-                strip(v, off);
-                // 0.5.105: a civilian plan's modules keep their gear
-                if (!s.civilian) for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
-                    // 0.5.102: no_autofit modules keep what they carry (armaa Spriggan Weapons Pack: 0 OP, its missile is the hull's own)
-                    if (JAOOptimizer.noAutofit(v.getModuleVariant(slot))) continue;
-                    ShipVariantAPI mv = module(v, slot);
-                    if (mv != null) strip(mv, off);
-                }
-            } catch (Throwable t) {
-                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't strip " + s.name, t);
+        ps = Global.getSector().getPlayerStats();
+    }
+
+    // 1. everything off the planned ships into cargo (each item as it comes off, so nothing is lost if one fails)
+    private void applyStripPlanned(JAOFleetPlan.ShipPlan s) {
+        try {
+            ShipVariantAPI v = live(s.member, true);
+            strip(v, off);
+            // 0.5.105: a civilian plan's modules keep their gear
+            if (!s.civilian) for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
+                // 0.5.102: no_autofit modules keep what they carry (armaa Spriggan Weapons Pack: 0 OP, its missile is the hull's own)
+                if (JAOOptimizer.noAutofit(v.getModuleVariant(slot))) continue;
+                ShipVariantAPI mv = module(v, slot);
+                if (mv != null) strip(mv, off);
             }
+        } catch (Throwable t) {
+            Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't strip " + s.name, t);
         }
-        // 1b. the stored ships' weapons and LPCs into cargo too ("Strip stored ships")
-        int strippedStored = 0;
-        Set<String> stillStored = new java.util.HashSet<>();
+    }
+
+    // 1b. the stored ships' weapons and LPCs into cargo too ("Strip stored ships")
+    private void applyReadStored() {
         try {
             if (storage != null && storage.getMothballedShips() != null)
                 for (FleetMemberAPI m : storage.getMothballedShips().getMembersListCopy()) stillStored.add(m.getId());
@@ -665,170 +834,172 @@ final class JAOFleetApply {
             // 0.5.129: said in the log (the stored ships then keep their gear, and mounts planned from it stay empty)
             Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: Optimize fleet couldn't read the ships in storage; their weapons and LPCs stay on them", t);
         }
-        for (FleetMemberAPI m : stored) {
-            if (!stillStored.contains(m.getId())) continue;
+    }
+
+    private void applyStripStored(FleetMemberAPI m) {
+        if (!stillStored.contains(m.getId())) return;
+        try {
+            ShipVariantAPI v = live(m, true);
+            strip(v, off);
+            for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
+                // 0.5.102: no_autofit modules keep what they carry (armaa Spriggan Weapons Pack: 0 OP, its missile is the hull's own)
+                if (JAOOptimizer.noAutofit(v.getModuleVariant(slot))) continue;
+                ShipVariantAPI mv = module(v, slot);
+                if (mv != null) strip(mv, off);
+            }
+            m.updateStats();
+            strippedStored++;
+        } catch (Throwable t) {
+            Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't strip the stored ship " + m.getShipName(), t);
+        }
+    }
+
+    // 1c. what the plans buy (0.5.57): biggest ships first, at the planned shop's price, into fleet cargo
+    private void applyBuy(JAOFleetPlan.ShipPlan s) {
+        Map<Object, Integer> wants = new java.util.LinkedHashMap<>();
+        for (Object o : s.used) if (JAOShops.shopOf(o) != null) wants.merge(o, 1, Integer::sum);
+        for (Map.Entry<Object, Integer> e : wants.entrySet()) {
             try {
-                ShipVariantAPI v = live(m, true);
-                strip(v, off);
-                for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
-                    // 0.5.102: no_autofit modules keep what they carry (armaa Spriggan Weapons Pack: 0 OP, its missile is the hull's own)
-                    if (JAOOptimizer.noAutofit(v.getModuleVariant(slot))) continue;
-                    ShipVariantAPI mv = module(v, slot);
-                    if (mv != null) strip(mv, off);
-                }
-                m.updateStats();
-                strippedStored++;
+                float c0 = cargo.getCredits().get();
+                int k = JAOShops.buy(e.getKey(), e.getValue(), cargo, ui);
+                boughtNow += k;
+                spentNow += c0 - cargo.getCredits().get();
+                if (k < e.getValue()) Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: Optimize fleet bought " + k + " of "
+                        + e.getValue() + " planned for " + s.name + " (the shop has fewer now, or the credits ran out)");
             } catch (Throwable t) {
-                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't strip the stored ship " + m.getShipName(), t);
+                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't buy for " + s.name, t);
             }
         }
-        // 1c. what the plans buy (0.5.57): biggest ships first, at the planned shop's price, into fleet cargo
-        int boughtNow = 0;
-        float spentNow = 0f;
-        for (JAOFleetPlan.ShipPlan s : todo) {
-            Map<Object, Integer> wants = new java.util.LinkedHashMap<>();
-            for (Object o : s.used) if (JAOShops.shopOf(o) != null) wants.merge(o, 1, Integer::sum);
-            for (Map.Entry<Object, Integer> e : wants.entrySet()) {
+    }
+
+    // 2. each ship takes its plan
+    private void applyFit(JAOFleetPlan.ShipPlan s) {
+        try {
+            // 0.5.101: listed first, so the hullmod item bookkeeping below also runs when a later step throws
+            done.add(s.member);
+            ShipVariantAPI v = live(s.member, true);
+            missing += fit(v, s.plan, used, s.scripted);
+            if (!s.civilian) for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
+                if (JAOOptimizer.noAutofit(v.getModuleVariant(slot))) continue;
+                ShipVariantAPI mv = module(v, slot), mp = s.plan.getModuleVariant(slot);
+                if (mv == null || mp == null) continue;
+                missing += fit(mv, mp, used, java.util.Collections.emptySet());
+                // 0.5.94: Shrouded hullmods off: the module's Shrouded s-mods the plan took off (Change s-mods), then the
+                // ordinary ones
+                if (!JAOSettings.shroudedHullmods) {
+                    moduleShroudedSmodsOff(mv, mp, s, ps);
+                    for (String id : new ArrayList<>(mv.getNonBuiltInHullmods())) {
+                        if (JAOOptimizer.shrouded(id) && !mv.getPermaMods().contains(id) && !mp.hasHullMod(id)) mv.removeMod(id);
+                    }
+                }
+                // 0.5.85: the module's planned s-mods, one story point each
+                built += moduleSmods(mv, mp, s, ps);
+                // 0.5.60: the module plan spends its flux OP on weapons too (vents and capacitors left as they were put it over its OP)
+                mv.setNumFluxVents(mp.getNumFluxVents());
+                mv.setNumFluxCapacitors(mp.getNumFluxCapacitors());
+            }
+            int builtHere = hullmods(v, s, ps);
+            built += builtHere;
+            v.setNumFluxVents(s.plan.getNumFluxVents());
+            v.setNumFluxCapacitors(s.plan.getNumFluxCapacitors());
+            settle(v, s.member);
+            v.setVariantDisplayName(s.plan.getDisplayName());
+            v.setSource(VariantSource.REFIT);
+            if (s.smods != null && s.smods.waiting) JAOSMods.waitedDays(s.member.getId(), true);
+            // 0.5.60: s-mods built, so the wait is over (an old timer read as expired the next time a slot opened)
+            else if (builtHere > 0) JAOSMods.stopWaiting(s.member.getId());
+            List<String> before = new ArrayList<>(v.getHullMods());
+            s.member.updateStats();
+            // the refresh ran the ship's hullmod scripts: bays they fill (Nimbus drones, 10 OP each on a Maquech) or
+            // costs they change can put it over its OP, and Trinity Worlds then adds Equipment Malfunction (-100% CR);
+            // flux comes off until it fits and the scripts look again
+            if (settle(v, s.member)) s.member.updateStats();
+            List<String> added = new ArrayList<>();
+            for (String id : v.getHullMods()) if (!before.contains(id)) added.add(id);
+            if (!added.isEmpty()) Global.getLogger(JAOFleetApply.class).info("Auto Outfitting: Optimize fleet: " + s.name
+                    + "'s hullmod scripts added " + added);
+            // the refit screen's CR cost for an in-space refit, through the same call: the old variant goes back for a
+            // moment so setVariant(new, withRefit) sees the difference
+            ShipVariantAPI old = was.get(s.member);
+            if (old != null) {
+                float cr0 = s.member.getRepairTracker().getCR();
+                ShipVariantAPI now = s.member.getVariant();
+                s.member.setVariant(old, false, false);
                 try {
-                    float c0 = cargo.getCredits().get();
-                    int k = JAOShops.buy(e.getKey(), e.getValue(), cargo, ui);
-                    boughtNow += k;
-                    spentNow += c0 - cargo.getCredits().get();
-                    if (k < e.getValue()) Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: Optimize fleet bought " + k + " of "
-                            + e.getValue() + " planned for " + s.name + " (the shop has fewer now, or the credits ran out)");
+                    s.member.setVariant(now, true, true);
                 } catch (Throwable t) {
-                    Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't buy for " + s.name, t);
+                    // 0.5.101: never leave the ship on its old variant (its old gear is already in cargo)
+                    s.member.setVariant(now, false, true);
+                    throw t;
                 }
+                float lost = cr0 - s.member.getRepairTracker().getCR();
+                if (lost > 0.0005f) { crCharged++; crTaken = Math.max(crTaken, lost); }
+                Global.getLogger(JAOFleetApply.class).info("Auto Outfitting: Optimize fleet: " + s.name + " lost "
+                        + Math.round(lost * 100f) + "% CR to the in-space refit");
             }
-        }
-        // 2. each ship takes its plan
-        MutableCharacterStatsAPI ps = Global.getSector().getPlayerStats();
-        List<FleetMemberAPI> done = new ArrayList<>();
-        for (JAOFleetPlan.ShipPlan s : todo) {
-            try {
-                // 0.5.101: listed first, so the hullmod item bookkeeping below also runs when a later step throws
-                done.add(s.member);
-                ShipVariantAPI v = live(s.member, true);
-                missing += fit(v, s.plan, used, s.scripted);
-                if (!s.civilian) for (String slot : new ArrayList<>(v.getStationModules().keySet())) {
-                    if (JAOOptimizer.noAutofit(v.getModuleVariant(slot))) continue;
-                    ShipVariantAPI mv = module(v, slot), mp = s.plan.getModuleVariant(slot);
-                    if (mv == null || mp == null) continue;
-                    missing += fit(mv, mp, used, java.util.Collections.emptySet());
-                    // 0.5.94: Shrouded hullmods off: the module's Shrouded s-mods the plan took off (Change s-mods), then the
-                    // ordinary ones
-                    if (!JAOSettings.shroudedHullmods) {
-                        moduleShroudedSmodsOff(mv, mp, s, ps);
-                        for (String id : new ArrayList<>(mv.getNonBuiltInHullmods())) {
-                            if (JAOOptimizer.shrouded(id) && !mv.getPermaMods().contains(id) && !mp.hasHullMod(id)) mv.removeMod(id);
-                        }
-                    }
-                    // 0.5.85: the module's planned s-mods, one story point each
-                    built += moduleSmods(mv, mp, s, ps);
-                    // 0.5.60: the module plan spends its flux OP on weapons too (vents and capacitors left as they were put it over its OP)
-                    mv.setNumFluxVents(mp.getNumFluxVents());
-                    mv.setNumFluxCapacitors(mp.getNumFluxCapacitors());
-                }
-                int builtHere = hullmods(v, s, ps);
-                built += builtHere;
-                v.setNumFluxVents(s.plan.getNumFluxVents());
-                v.setNumFluxCapacitors(s.plan.getNumFluxCapacitors());
-                settle(v, s.member);
-                v.setVariantDisplayName(s.plan.getDisplayName());
-                v.setSource(VariantSource.REFIT);
-                if (s.smods != null && s.smods.waiting) JAOSMods.waitedDays(s.member.getId(), true);
-                // 0.5.60: s-mods built, so the wait is over (an old timer read as expired the next time a slot opened)
-                else if (builtHere > 0) JAOSMods.stopWaiting(s.member.getId());
-                List<String> before = new ArrayList<>(v.getHullMods());
-                s.member.updateStats();
-                // the refresh ran the ship's hullmod scripts: bays they fill (Nimbus drones, 10 OP each on a Maquech) or
-                // costs they change can put it over its OP, and Trinity Worlds then adds Equipment Malfunction (-100% CR);
-                // flux comes off until it fits and the scripts look again
-                if (settle(v, s.member)) s.member.updateStats();
-                List<String> added = new ArrayList<>();
-                for (String id : v.getHullMods()) if (!before.contains(id)) added.add(id);
-                if (!added.isEmpty()) Global.getLogger(JAOFleetApply.class).info("Auto Outfitting: Optimize fleet: " + s.name
-                        + "'s hullmod scripts added " + added);
-                // the refit screen's CR cost for an in-space refit, through the same call: the old variant goes back for a
-                // moment so setVariant(new, withRefit) sees the difference
-                ShipVariantAPI old = was.get(s.member);
-                if (old != null) {
-                    float cr0 = s.member.getRepairTracker().getCR();
-                    ShipVariantAPI now = s.member.getVariant();
-                    s.member.setVariant(old, false, false);
-                    try {
-                        s.member.setVariant(now, true, true);
-                    } catch (Throwable t) {
-                        // 0.5.101: never leave the ship on its old variant (its old gear is already in cargo)
-                        s.member.setVariant(now, false, true);
-                        throw t;
-                    }
-                    float lost = cr0 - s.member.getRepairTracker().getCR();
-                    if (lost > 0.0005f) { crCharged++; crTaken = Math.max(crTaken, lost); }
-                    Global.getLogger(JAOFleetApply.class).info("Auto Outfitting: Optimize fleet: " + s.name + " lost "
-                            + Math.round(lost * 100f) + "% CR to the in-space refit");
-                }
-                ships++;
-                // 0.5.60: its hullmod items are taken now, so the next ship's check sees what's left (the refit screen's
-                // ship is reported after the screen saves it, below)
-                if (!shown(s.member)) {
-                    try { com.fs.starfarer.api.impl.campaign.HullModItemManager.getInstance().reportFleetMemberVariantSaved(s.member, storage != null ? market : null); }
-                    catch (Throwable t) { Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: hullmod item bookkeeping failed for " + s.name, t); }
-                }
-                Global.getLogger(JAOFleetApply.class).info("Auto Outfitting: Optimize fleet: " + s.name + " (" + v.getHullSpec().getHullId() + "): "
-                        + emptyMounts(v) + " empty mounts, " + emptyBays(v) + " empty bays, wings " + fittedWings(v) + ", hullmods "
-                        + v.getNonBuiltInHullmods() + ", s-mods " + v.getSMods() + ", vents " + v.getNumFluxVents() + ", caps "
-                        + v.getNumFluxCapacitors() + ", OP " + v.computeOPCost(Global.getSector().getPlayerStats()) + "/"
-                        + v.getHullSpec().getOrdnancePoints(Global.getSector().getPlayerStats()));
-            } catch (Throwable t) {
-                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't finish " + s.name, t);
+            ships++;
+            // 0.5.60: its hullmod items are taken now, so the next ship's check sees what's left (the refit screen's
+            // ship is reported after the screen saves it, below)
+            if (!shown(s.member)) {
+                try { com.fs.starfarer.api.impl.campaign.HullModItemManager.getInstance().reportFleetMemberVariantSaved(s.member, storage != null ? market : null); }
+                catch (Throwable t) { Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: hullmod item bookkeeping failed for " + s.name, t); }
             }
+            Global.getLogger(JAOFleetApply.class).info("Auto Outfitting: Optimize fleet: " + s.name + " (" + v.getHullSpec().getHullId() + "): "
+                    + emptyMounts(v) + " empty mounts, " + emptyBays(v) + " empty bays, wings " + fittedWings(v) + ", hullmods "
+                    + v.getNonBuiltInHullmods() + ", s-mods " + v.getSMods() + ", vents " + v.getNumFluxVents() + ", caps "
+                    + v.getNumFluxCapacitors() + ", OP " + v.computeOPCost(Global.getSector().getPlayerStats()) + "/"
+                    + v.getHullSpec().getOrdnancePoints(Global.getSector().getPlayerStats()));
+        } catch (Throwable t) {
+            Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't finish " + s.name, t);
         }
-        // 2b. ESR augments move to their ships (after the refit, so nothing the refit does touches ESR's hullmod)
-        int augmentsPlaced = 0;
+    }
+
+    // 2b. ESR augments move to their ships (after the refit, so nothing the refit does touches ESR's hullmod)
+    private void applyAugments() {
         if (augments != null) {
             try { augmentsPlaced = augments.apply(); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't move the augments", t); }
         }
-        // 2c. d-mod repairs (0.5.75): parts first from cargo then storage here, or credits for a restoration
-        int repaired = 0, partsUsed = 0, repairSpent = 0;
-        for (JAODmods.Repair r : repairs) {
-            try {
-                FleetMemberAPI m = r.ship.member;
-                boolean onScreen = shown(m);
-                // 0.5.101: a ship off the screen gets its own copy first (it can still hold the shared stock variant)
-                ShipVariantAPI v = live(m, !onScreen);
-                if (v == null) continue;
-                List<String> d = new ArrayList<>(r.dmods);
-                d.retainAll(JAOOptimizer.removableDmods(v));
-                if (d.isEmpty()) continue;
-                if (r.how == JAODmods.WITH_PARTS) {
-                    int need = d.size() * JAODmods.partsPerDmod(v.getHullSpec());
-                    // 0.5.101: storage only when it is a source (Use storage here on, access)
-                    if (JAODmods.partsHave(cargo, storage != null ? market : null) < need) continue;
-                    JAODmods.takeParts(cargo, storage != null ? market : null, need);
-                    JAODmods.repair(v, d);
-                    if (!onScreen) m.setVariant(v, false, true);
-                    // 0.98a has no reportDModsRepaired: the repair still counts there
-                    try { com.fs.starfarer.api.campaign.listeners.ListenerUtil.reportDModsRepaired(m, v, need); } catch (Throwable old) { }
-                    partsUsed += need;
-                } else {
-                    int cost = JAODmods.restoreCost(v.getHullSpec(), d.size());
-                    if (cargo.getCredits().get() < cost) continue;
-                    cargo.getCredits().subtract(cost);
-                    JAODmods.repair(v, d);
-                    if (!onScreen) m.setVariant(v, false, true);
-                    repairSpent += cost;
-                }
-                repaired++;
-                Global.getLogger(JAOFleetApply.class).info("Auto Outfitting: Optimize fleet: removed " + d + " from " + r.ship.name
-                        + (r.how == JAODmods.WITH_PARTS ? " with Domain-grade Parts" : " with a restoration for credits"));
-            } catch (Throwable t) {
-                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't remove the d-mods on " + r.ship.name, t);
+    }
+
+    // 2c. d-mod repairs (0.5.75): parts first from cargo then storage here, or credits for a restoration
+    private void applyRepair(JAODmods.Repair r) {
+        try {
+            FleetMemberAPI m = r.ship.member;
+            boolean onScreen = shown(m);
+            // 0.5.101: a ship off the screen gets its own copy first (it can still hold the shared stock variant)
+            ShipVariantAPI v = live(m, !onScreen);
+            if (v == null) return;
+            List<String> d = new ArrayList<>(r.dmods);
+            d.retainAll(JAOOptimizer.removableDmods(v));
+            if (d.isEmpty()) return;
+            if (r.how == JAODmods.WITH_PARTS) {
+                int need = d.size() * JAODmods.partsPerDmod(v.getHullSpec());
+                // 0.5.101: storage only when it is a source (Use storage here on, access)
+                if (JAODmods.partsHave(cargo, storage != null ? market : null) < need) return;
+                JAODmods.takeParts(cargo, storage != null ? market : null, need);
+                JAODmods.repair(v, d);
+                if (!onScreen) m.setVariant(v, false, true);
+                // 0.98a has no reportDModsRepaired: the repair still counts there
+                try { com.fs.starfarer.api.campaign.listeners.ListenerUtil.reportDModsRepaired(m, v, need); } catch (Throwable old) { }
+                partsUsed += need;
+            } else {
+                int cost = JAODmods.restoreCost(v.getHullSpec(), d.size());
+                if (cargo.getCredits().get() < cost) return;
+                cargo.getCredits().subtract(cost);
+                JAODmods.repair(v, d);
+                if (!onScreen) m.setVariant(v, false, true);
+                repairSpent += cost;
             }
+            repaired++;
+            Global.getLogger(JAOFleetApply.class).info("Auto Outfitting: Optimize fleet: removed " + d + " from " + r.ship.name
+                    + (r.how == JAODmods.WITH_PARTS ? " with Domain-grade Parts" : " with a restoration for credits"));
+        } catch (Throwable t) {
+            Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't remove the d-mods on " + r.ship.name, t);
         }
-        // 2d. ESR upgrade levels (0.5.114), after the repairs, from the credits left in cargo
-        int levelsBought = 0, stepsBought = 0;
-        float levelsSpent = 0f;
+    }
+
+    // 2d. ESR upgrade levels (0.5.114), after the repairs, from the credits left in cargo
+    private void applyUpgrades() {
         if (upgrades != null) {
             try {
                 float[] r = upgrades.apply();
@@ -837,8 +1008,10 @@ final class JAOFleetApply {
                 stepsBought = Math.round(r[2]);
             } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't buy the upgrade levels", t); }
         }
-        // 2e. Starship Legends trait suggestions (0.5.122)
-        int traitsChanged = 0, traitsKept = 0;
+    }
+
+    // 2e. Starship Legends trait suggestions (0.5.122)
+    private void applyTraits() {
         if (traits != null) {
             try {
                 int[] r = traits.apply();
@@ -846,6 +1019,9 @@ final class JAOFleetApply {
                 traitsKept = r[1];
             } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't answer the trait suggestions", t); }
         }
+    }
+
+    private String applyEnd() {
         // 3. what came off and wasn't used again goes to storage
         int stored = 0;
         if (storage != null) {
