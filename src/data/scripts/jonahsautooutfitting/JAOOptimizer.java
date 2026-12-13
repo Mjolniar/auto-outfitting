@@ -1054,6 +1054,7 @@ long s0 = System.nanoTime();
                 c.off = off;
                 c.sm = sm;
                 c.ons = ons;
+                c.searchOns = ons;
                 // with a new s-mod the change costs two (one off, one on); without, one. 0.5.60: a new one only while the
                 // ship is at or under its size cap (s-mods already on count, as the setting says)
                 c.canBuy = changeCost + 2f * changePrice <= changeCredits && current.getSMods().size() <= full;
@@ -1065,6 +1066,8 @@ long s0 = System.nanoTime();
                 if (asIsFit != null) {
                     c.q = sm.quick(asIsFit, off, !c.canBuy ? new ArrayList<String>() : firstScreens == null ? ons : screenOns(ons, firstScreens, CHANGE_SCREEN_ONS));
                     if (c.canBuy && firstScreens == null) firstScreens = new LinkedHashMap<>(sm.quickScores);
+                    // 0.5.131: the search of this change tries the new s-mods its screen kept (it screened every one again)
+                    c.searchOns = new ArrayList<>(sm.quickFull);
                     smodScreens += sm.quickRun;
                     changesScreened++;
                 }
@@ -1083,11 +1086,11 @@ long s0 = System.nanoTime();
                 JAOSMods sm = c.sm;
                 // 0.5.128: the best-screened new s-mod is searched first; the next two only when it comes close
                 sm.beamWidth = asIsFit != null ? 1 : JAOSMods.BEAM;
-                JAOSMods.Pick pick = c.canBuy ? sm.best(c.ons) : null;
+                JAOSMods.Pick pick = c.canBuy ? sm.best(c.searchOns) : null;
                 float score = pick != null ? pick.score : sm.asIs();
                 if (pick != null && sm.beamWidth < JAOSMods.BEAM && changeWiden(score, asIs, bestScore)) {
                     sm.beamWidth = JAOSMods.BEAM;
-                    pick = sm.best(c.ons);
+                    pick = sm.best(c.searchOns);
                     score = pick.score;
                 }
                 String on = pick != null && !pick.mods.isEmpty() ? pick.mods.get(0) : null;
@@ -1115,6 +1118,8 @@ long s0 = System.nanoTime();
         String off;
         JAOSMods sm;
         List<String> ons;
+        /** 0.5.131: the new s-mods the search tries: those the screen kept (every one without a screen). */
+        List<String> searchOns;
         boolean canBuy;
         float q = Float.NaN;
     }

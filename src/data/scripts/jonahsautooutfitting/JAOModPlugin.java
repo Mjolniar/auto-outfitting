@@ -46,6 +46,7 @@ public class JAOModPlugin extends BaseModPlugin {
         JAORatings.reset();
         JAOFleetApply.purgeBlankLpcs();
         JAOCompat.purgeLpcs();
+        try { JAOCompat.warmLegal(); } catch (Throwable t) { Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: couldn't read the obtainable weapons and wings at load", t); }
         Global.getSector().registerPlugin(new JAOCampaignPlugin());
         Global.getSector().addTransientScript(new JAOCleanup());
         Global.getSector().addTransientScript(new JAOScreenButton());

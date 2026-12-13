@@ -365,6 +365,7 @@ final class JAOEsr {
      * investment and syncs ESR's hullmod. Returns the bill's value, or -1 when nothing was paid.
      */
     static float buyQuality(FleetMemberAPI m, float to, Object bill, CargoAPI cargo, CargoAPI storage) {
+        float paid = -1f;
         try {
             if (bill == null || !qualityOk) return -1f;
             Object d = shipGetOrCreate.invoke(m);
@@ -372,6 +373,7 @@ final class JAOEsr {
             Object receipt = payPay.invoke(bill, cargo, storage);
             if (receipt == null) return -1f;
             float value = (float) receiptValue.invoke(receipt);
+            paid = value;
             dataSetQuality.invoke(d, to);
             dataAddInvested.invoke(d, value);
             try { sync.invoke(m); m.updateStats(); } catch (Throwable t) {
@@ -379,6 +381,11 @@ final class JAOEsr {
             }
             return value;
         } catch (Throwable t) {
+            // 0.5.131: a failure after the payment says what was paid, and the caller counts it as spent
+            if (paid >= 0f) {
+                Global.getLogger(JAOEsr.class).error("Auto Outfitting: paid " + Math.round(paid) + " for a hull quality step on " + m.getShipName() + " but couldn't record it", t);
+                return paid;
+            }
             Global.getLogger(JAOEsr.class).error("Auto Outfitting: couldn't improve hull quality on " + m.getShipName(), t);
             return -1f;
         }
@@ -427,6 +434,7 @@ final class JAOEsr {
      * bill's value, or -1 when nothing was paid (the level is unchanged then).
      */
     static float buyLevel(FleetMemberAPI m, String id, Object bill, CargoAPI cargo, CargoAPI storage) {
+        float paid = -1f;
         try {
             Object u = upById.invoke(id);
             if (u == null || bill == null) return -1f;
@@ -436,6 +444,7 @@ final class JAOEsr {
             Object receipt = payPay.invoke(bill, cargo, storage);
             if (receipt == null) return -1f;
             float value = (float) receiptValue.invoke(receipt);
+            paid = value;
             dataSetLevel.invoke(d, u, level + 1);
             dataSetPaid.invoke(d, u, (float) dataGetPaid.invoke(d, u) + value);
             dataAddInvested.invoke(d, value);
@@ -444,6 +453,10 @@ final class JAOEsr {
             }
             return value;
         } catch (Throwable t) {
+            if (paid >= 0f) {
+                Global.getLogger(JAOEsr.class).error("Auto Outfitting: paid " + Math.round(paid) + " for " + id + " on " + m.getShipName() + " but couldn't record the level", t);
+                return paid;
+            }
             Global.getLogger(JAOEsr.class).error("Auto Outfitting: couldn't buy " + id + " on " + m.getShipName(), t);
             return -1f;
         }

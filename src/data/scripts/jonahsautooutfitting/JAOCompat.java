@@ -245,6 +245,12 @@ final class JAOCompat {
 
     static void reset() { legalWeapons = null; legalWings = null; }
 
+    /**
+     * 0.5.131: the obtainable weapons and wings read while the save loads (log 12/11: 770 ms for 7,222 ship variants in
+     * the frame of the first Optimize fleet or Autofit click). Not read with "cheat items" on (nothing asks for it then).
+     */
+    static void warmLegal() { if (!JAOSettings.cheatItems) legal(); }
+
     // ------------------------------------------------------------------ Seeker's plague, MagicLib interference
 
     /** % of max CR one fitted copy costs on a hull the plague harms (Seeker); 0 for anything else. */

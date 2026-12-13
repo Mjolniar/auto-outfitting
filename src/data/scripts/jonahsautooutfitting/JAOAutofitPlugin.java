@@ -59,7 +59,8 @@ public class JAOAutofitPlugin extends CoreAutofitPlugin {
             return;
         }
         ShipVariantAPI before = null;
-        try { before = current.clone(); } catch (Throwable ignored) { }
+        try { before = current.clone(); }
+        catch (Throwable t) { Global.getLogger(JAOAutofitPlugin.class).warn("Auto Outfitting: couldn't copy " + current.getHullSpec().getHullId() + "'s loadout before the Optimal fit", t); }
         try {
             fittedWeapons.clear();
             fittedFighters.clear();

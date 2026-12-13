@@ -1,5 +1,14 @@
 # Patch notes
 
+## 0.5.131 - 2026-12-13
+
+- Optimize fleet: An s-mod screen scores every hullmod in its first round and the best 12 in the later rounds.
+- Optimize fleet: Each new s-mod of an s-mod change gets one score first. The best 8 get the screen.
+- Optimize fleet: The search of an s-mod change tries the new s-mods its screen kept.
+- Game load: Fixed a pause on the first Optimize fleet or Autofit click after a load. The obtainable weapons and wings are read while the save loads.
+- Extra System Reloaded: A failure after an upgrade payment is logged with the amount paid, and the amount counts as spent.
+- Log: Added a warning when a ship's loadout can't be copied before an Optimal fit.
+
 ## 0.5.130 - 2026-12-13
 
 - Optimize fleet: Apply to all ships changes a few ships each frame, within about 8 ms a frame. The panel shows the step and the ship count.

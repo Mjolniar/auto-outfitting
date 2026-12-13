@@ -272,14 +272,38 @@ final class JAOSMods {
         float best = screened(from, none, off);
         quickRun++;
         quickScores.clear();
+        quickFull.clear();
+        List<String> can = new ArrayList<>();
         for (String m : ons) {
             world.setSMods(none);
             if (!world.canAddSMod(m, without(fromMods, m))) continue;
             if (world.smodDrawback(m, without(fromMods, m)) != null) continue;
+            can.add(m);
+        }
+        // 0.5.131: with more than quickFull new s-mods, each gets one score first (the fit as it is with the s-mod, no
+        // hullmod re-choice), and only the best quickFull get the screen
+        Map<String, Float> est = new LinkedHashMap<>();
+        Set<String> full = new LinkedHashSet<>(can);
+        if (QUICK_FULL > 0 && can.size() > QUICK_FULL) {
+            boolean any = false;
+            for (String m : can) {
+                Set<String> s = new LinkedHashSet<>();
+                s.add(m);
+                float e = around(from, s, off, new ArrayList<String>()).objective();
+                screenEvals++;
+                est.put(m, e);
+                if (e > 0f) any = true;
+            }
+            // every estimate over the OP limit: no order to go by, so every one is screened
+            if (any) full = new LinkedHashSet<>(topBy(est, QUICK_FULL));
+        }
+        for (String m : can) {
+            if (!full.contains(m)) { quickScores.put(m, est.get(m)); continue; }
             Set<String> s = new LinkedHashSet<>();
             s.add(m);
             float v = screened(from, s, off);
             quickScores.put(m, v);
+            quickFull.add(m);
             best = Math.max(best, v);
             quickRun++;
         }
@@ -287,11 +311,40 @@ final class JAOSMods {
         return best;
     }
 
+    /** 0.5.131: how many new s-mods of a change get the screen after the one-score estimate (0: all, as before). */
+    static int QUICK_FULL = 8;
+    /** 0.5.131: the hullmod shortlist of a screen (JAOSearch.modShortlist; 0: every hullmod in every round, as before). */
+    static int SCREEN_SHORTLIST = 12;
+    /** 0.5.131: the new s-mods the last quick() screened, in the order given. */
+    final List<String> quickFull = new ArrayList<>();
+    /** 0.5.131: evaluations spent in screens and estimates (log, offline checks). */
+    long screenEvals;
+
+    /** The best "keep" keys by value, then id. Pure. */
+    static List<String> topBy(Map<String, Float> values, int keep) {
+        List<String> ranked = new ArrayList<>(values.keySet());
+        ranked.sort(Comparator.comparing((String m) -> -values.get(m)).thenComparing(m -> m));
+        return new ArrayList<>(ranked.subList(0, Math.min(Math.max(0, keep), ranked.size())));
+    }
+
     /** The base fit's weapons, with hullmods and flux re-chosen for these s-mods. */
     private float screened(JAOSearch baseFit, Set<String> s) { return screened(baseFit, s, null); }
 
     /** 0.5.123: without: a hullmod of baseFit that this planner's ship doesn't have (the s-mod a change takes off). */
     private float screened(JAOSearch baseFit, Set<String> s, String without) {
+        List<String> cands = new ArrayList<>(modCands);
+        cands.removeAll(s);
+        JAOSearch js = around(baseFit, s, without, cands);
+        js.modShortlist = SCREEN_SHORTLIST;
+        js.addMods();
+        js.removeMods();
+        float v = js.objective();
+        screenEvals += js.evaluations;
+        return v;
+    }
+
+    /** The base fit's weapons and hullmods around these s-mods, with cands as the hullmods a re-choice may add. */
+    private JAOSearch around(JAOSearch baseFit, Set<String> s, String without, List<String> cands) {
         world.setSMods(s);
         Set<String> k = new LinkedHashSet<>(keep);
         k.addAll(s);
@@ -303,13 +356,9 @@ final class JAOSMods {
             c.pick = sl.pick;
             fixed.add(c);
         }
-        List<String> cands = new ArrayList<>(modCands);
-        cands.removeAll(s);
         JAOSearch js = new JAOSearch(world, params, fixed, new LinkedHashMap<>(), cands, k);
         for (String m : baseFit.mods) if (!k.contains(m) && !m.equals(without)) js.mods.add(m);
-        js.addMods();
-        js.removeMods();
-        return js.objective();
+        return js;
     }
 
     private static Set<String> without(Set<String> mods, String m) {

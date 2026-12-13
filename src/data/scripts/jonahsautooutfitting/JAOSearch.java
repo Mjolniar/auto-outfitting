@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -594,8 +595,24 @@ final class JAOSearch {
         return bestC != old;
     }
 
+    /**
+     * 0.5.131: when above 0, addMods scores every hullmod in its first round and only the best this many of them in the
+     * later rounds (a screen of an s-mod set scored every candidate in every round: 15 to 35 ms on a capital, log 12/11).
+     * Hullmods the first round didn't score (fillers before the flux is full, ones that couldn't go on yet) stay in.
+     * 0: every round scores them all (the full searches).
+     */
+    int modShortlist;
+
+    /** The first round's scored hullmods past the best "keep" (by score, then id). Pure. */
+    static Set<String> shortlistCut(Map<String, Float> round, int keep) {
+        List<String> ranked = new ArrayList<>(round.keySet());
+        ranked.sort(Comparator.comparing((String m) -> -round.get(m)).thenComparing(m -> m));
+        return new HashSet<>(ranked.subList(Math.min(Math.max(0, keep), ranked.size()), ranked.size()));
+    }
+
     boolean addMods() {
         boolean any = false;
+        Set<String> cut = null;
         while (true) {
             float base = objective();
             String best = null;
@@ -603,13 +620,16 @@ final class JAOSearch {
             JAOModel.Ship sh = ship();
             int[] vc = flux();
             boolean surplus = vc[0] >= sh.maxVents && vc[1] >= sh.maxCaps && mountsUsed();
+            Map<String, Float> round = modShortlist > 0 && cut == null ? new LinkedHashMap<>() : null;
             for (String m : modCands) {
-                if (mods.contains(m) || (!surplus && world.filler(m)) || !world.canAdd(m, mods)) continue;
+                if (mods.contains(m) || (cut != null && cut.contains(m)) || (!surplus && world.filler(m)) || !world.canAdd(m, mods)) continue;
                 mods.add(m);
                 float v = objective();
                 mods.remove(m);
+                if (round != null) round.put(m, v);
                 if (v > bestV) { bestV = v; best = m; }
             }
+            if (round != null) cut = shortlistCut(round, modShortlist);
             if (best == null) return any;
             mods.add(best);
             any = true;
