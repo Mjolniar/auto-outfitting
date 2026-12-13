@@ -1,5 +1,11 @@
 # Patch notes
 
+## 0.5.132 - 2026-12-13
+
+- Optimize fleet: A second plan of the same fleet takes each ship's first-pass plan from the run before. The ship, its captain, augments, the stock, the credits, the options and the settings must be the same, and the plan must score the same.
+- Optimize fleet: Kept plans last 30 minutes and are cleared at game load. Ships with modules are planned again each run.
+- Optimize fleet: A run that took plans from the run before does not change the planning time estimate.
+
 ## 0.5.131 - 2026-12-13
 
 - Optimize fleet: An s-mod screen scores every hullmod in its first round and the best 12 in the later rounds.
