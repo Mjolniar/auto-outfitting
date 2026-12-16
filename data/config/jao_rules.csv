@@ -19,6 +19,9 @@ kind,id,value,note
 #       core_ships, core_points, core_skill (AI core id or pattern, for core_skill a skill id -> condition=number split by ;, the first one the ship meets;
 #                  conditions: *, hull size, BAYS, manufacturer, hull id, hullmod or hull tag. core_ships: 1 = goes on it; core_points: the points multiplier there,
 #                  0 = no points and no penalty; core_skill: percent the skill adds in battle that the ship's stats don't show),
+#       core_free_skill (captain skill id -> tag it puts on the ship: the ship needs no automated ships skill and uses no points under that captain),
+#       skill_combat (captain skill id -> KIND:mult:share[:conditions] as in combat, several split by ;: what the skill does in battle that the ship's stats don't show;
+#                  also PAIR_CAP, PAIR_DISS (a capacitor and vent pair adds this), MIS_TIME (time rate per missile fired a second, share = the most), MISSED_BACK (share of missed gun shots that come back))
 #       crewed_conversion (hullmod that lets officers captain an automated ship: officers are placed on it, AI cores aren't)
 #       fit_anyway (hull id or pattern: fitted by Optimize fleet and as a module although the hull or the variant carries the game's no_autofit tag)
 skip_slots,odyssey_ix,WS TORP,ET-IX: code-placed torpedo (slot is BUILT_IN; guard only)
@@ -681,3 +684,10 @@ crewed_conversion,rat_chronos_conversion,,RAT
 crewed_conversion,rat_cosmos_conversion,,RAT
 crewed_conversion,rat_seraph_conversion,,RAT
 crewed_conversion,rat_primordial_conversion,,RAT
+# 0.5.138: specialist skills (JaydeePiracy)
+core_free_skill,jdp_cerebralsymbiance,jdp_cerebralsymbiance_tag,JaydeePiracy Cerebral Symbiance: the ship needs no automated expertise
+skill_combat,jdp_deepeutecticgrid,PAIR_CAP:20:1;PAIR_DISS:2:1,"JaydeePiracy Deep Eutectic Grid: +20 flux capacity and +2 dissipation a pair; the test ship has no vents or capacitors, so the stats don't show it"
+skill_combat,jdp_dancing,MIS_TIME:0.05:0.3,"JaydeePiracy Dancing: +0.5% time rate a missile for 10 s, up to 30%; DAMAGE_MALUS isn't used by its code"
+skill_combat,jdp_perfectprediction,MISSED_BACK:0.09:1,"JaydeePiracy Perfect Prediction: a shot that fades near an enemy has 50% to come back at 75% damage after 15 to 120 s; half of the misses fade near one and half of the rest come back in the fight (judgment)"
+skill_combat,jdp_appliedcontravention,DMG_BEM:1.1:1,"JaydeePiracy Applied Contravention: its code adds 10% of the base damage on top, ignoring armor"
+skill_combat,jdp_materielsubsumption,DMG_BEM:1.04:1,JaydeePiracy Materiel Subsumption: a disabled enemy can spawn an Aspect wing (judgment)

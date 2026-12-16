@@ -89,6 +89,8 @@ final class JAOAnalysisPanel extends JAOOverlayPanel {
                     : new String[]{name(s), s.member.getVariant().getDisplayName(), range, pct(s.own.shieldShare()), pct(s.own.armorShare()), pdShort(s) ? "short" : "ok"};
             list.addPara("%s  %s   range %s   anti-shield %s, armor %s   PD %s" + (s.bays > 0 ? "   bays " + esc(wingMix(s)) : "") + (s.emptyMounts > 0 ? "   %s empty" : ""), 2f,
                     new Color[]{h, g, h, h, h, pdShort(s) ? bad : h, bad}, vals);
+            String skills = JAOSpecialists.line(s.member.getCaptain());
+            if (skills != null) list.addPara("    " + esc(skills) + ".", 0f, g);
         }
         place(list, 10f, 230f);
         buttons();

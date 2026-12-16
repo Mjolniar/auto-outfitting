@@ -383,8 +383,16 @@ final class JAOCores {
     /** The ship has no automated ship penalty under this captain: its own tag, or a core that lifts it (core_points 0). */
     static boolean free(FleetMemberAPI m, PersonAPI p) {
         if (p != null && p.getAICoreId() != null && rule("core_points", p.getAICoreId(), m) == 0f) return true;
+        // 0.5.138: a skill that lifts it (Cerebral Symbiance)
+        if (p != null && p.getStats() != null)
+            for (String[] r : JAORatings.rulesOf("core_free_skill")) if (p.getStats().hasSkill(r[1])) return true;
         // Nightcross' Project: GHOST sets the tag for its own cores and takes it off with them
-        return noPenalty(m) && !m.getVariant().hasTag("na_fulldive_nopenalty_set");
+        if (!noPenalty(m) || m.getVariant().hasTag("na_fulldive_nopenalty_set")) return false;
+        // a tag such a skill put on the ship goes with its captain
+        for (String[] r : JAORatings.rulesOf("core_free_skill"))
+            if (!r[2].isEmpty() && m.getVariant().hasTag(r[2])) return m.getHullSpec().hasTag(com.fs.starfarer.api.impl.campaign.ids.Tags.TAG_AUTOMATED_NO_PENALTY)
+                    || m.getVariant().hasTag(com.fs.starfarer.api.impl.campaign.ids.Tags.TAG_AUTOMATED_NO_PENALTY);
+        return true;
     }
 
     /** The multipliers the cores had when the plan started: some skills write to the captain's memory when they're read. */

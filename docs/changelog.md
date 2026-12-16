@@ -1,5 +1,13 @@
 # Patch notes
 
+## 0.5.138 - 2026-12-16
+
+- Specialists: Added support for officer specialists from Jaydee Proficiencies and Jaydee Piracy, the Dancer included. The mods are optional.
+- Specialists: Fits for a ship commanded by a specialist or by the player as an apprentice count Deep Eutectic Grid, Dancing, Perfect Prediction, Applied Contravention and Materiel Subsumption. Other specialist skills count by the ship stats they change.
+- Specialists: AI core placement gives the Dancer the automated ship where it adds the most. With Cerebral Symbiance that ship uses no automated ship points and loses no readiness.
+- Specialists: "Pick specialist skills" in the Optimize fleet panel spends open skill points on the skill with the highest build score gain. On by default. Skills that take an item are only suggested.
+- Fleet analysis: Ships with a specialist in command list the specialist skills their fit counts. The Optimize fleet plan lists them too.
+
 ## 0.5.137 - 2026-12-16
 
 - Optimize fleet: Added AI core placement. Cores in cargo, in this market's storage and on automated ships go where they add the most to the fleet's build score for the ships' deployment points.

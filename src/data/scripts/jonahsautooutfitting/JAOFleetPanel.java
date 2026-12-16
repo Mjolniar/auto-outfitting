@@ -39,6 +39,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     ButtonAPI fabBox;
     /** 0.5.122: Starship Legends trait suggestions (JAOTraits). */
     ButtonAPI traitsBox;
+    ButtonAPI specialistBox;
     ButtonAPI[] upTypeBoxes;
     static final String[] UP_IDS = {"upF", "upD", "upC", "upK", "upV"};
     static final String[] UP_KEYS = {JAOUpgrades.TYPE_FRIGATES, JAOUpgrades.TYPE_DESTROYERS, JAOUpgrades.TYPE_CRUISERS, JAOUpgrades.TYPE_CAPITALS, JAOUpgrades.TYPE_CIVILIAN};
@@ -360,6 +361,14 @@ final class JAOFleetPanel extends JAOOverlayPanel {
                     + "If the trait it already has is the better one, the suggestion gets disregarded. Locked ships keep their suggestions. "
                     + "Trait weights in the settings lets you make a trait count for more or less."), 0f, g);
         }
+        // 0.5.138 (user 12/16): specialists from Jaydee Proficiencies, when one on a ship has a skill point open
+        specialistBox = null;
+        if (JAOSpecialists.present()) {
+            t.addSectionHeading("Specialists", Alignment.MID, 10f);
+            specialistBox = box(t, "Pick specialist skills", "specialists", JAOSpecialists.pick());
+            t.addPara(esc("When a specialist has a skill point open, the plan picks the skill that does the most for the build score of the ship they're on. "
+                    + "Skills that take an item, like an Omega Core, only get suggested. Picks can still be swapped in the Specialists tab."), 0f, g);
+        }
         // 0.5.81 (user 11/23): Reverse Engineered Private Arsenal
         reverseBox = null;
         if (JAOReverse.present()) {
@@ -532,6 +541,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             if (tk > 0) list.addPara("Trait suggestions: %s answered, and %s of them swap a trait.", 2f, h, "" + n, "" + tk);
             else list.addPara(esc("Trait suggestions: " + n + " answered, and every ship keeps the trait it has."), 2f, g);
         }
+        if (job.specialistSkills() > 0) list.addPara("Specialist skills: %s picked.", 2f, h, "" + job.specialistSkills());
         if (!job.stored.isEmpty()) {
             list.addPara("Stored ships: %s ships in storage here give up %s weapons and LPCs, and whatever the fleet doesn't use goes to storage.", 2f, h, "" + job.stored.size(), "" + job.storedItems);
         } else if (job.storedAway) {
@@ -562,6 +572,10 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             list.addPara("Trait suggestions", 8f, h);
             for (String m : job.traits.lines) list.addPara("    " + esc(m), 0f, text);
         }
+        if (job.specialists != null && !job.specialists.lines.isEmpty()) {
+            list.addPara("Specialist skills", 8f, h);
+            for (String m : job.specialists.lines) list.addPara("    " + esc(m), 0f, text);
+        }
         list.addPara("Ships", 8f, h);
         int same = 0;
         for (JAOFleetApply.Change c : job.changes) {
@@ -579,6 +593,8 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             if (c.cr >= 0.005f) parts.add("CR -" + Math.round(c.cr * 100f) + "%");
             // highlight arguments go in as they are (String.format doesn't read them): "CR -12%" needs no escaping
             list.addPara("%s  %s", 3f, new Color[]{h, text}, c.ship.name, String.join(", ", parts));
+            String skills = c.ship.civilian ? null : JAOSpecialists.line(job.fleet.captainOf(c.ship.member));
+            if (skills != null) list.addPara("    " + esc(skills) + ".", 0f, g);
             for (String n : c.ship.changeNotes) list.addPara("    " + esc(n) + ".", 0f, g);
             for (String n : c.ship.notes) list.addPara("    " + esc(n) + ".", 0f, g);
         }
@@ -591,7 +607,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         }
         place(list, 10f, 75f);
         // 0.5.102: d-mod repairs and reverse engineering sends count too (a plan with only those couldn't be applied)
-        planButtons(job.changedShips > 0 || job.officerMoves() > 0 || job.coreMoves() > 0 || job.alterationMoves() > 0 || job.augmentMoves() > 0 || job.upgradeLevels() > 0 || job.traitAnswers() > 0 || !job.stored.isEmpty()
+        planButtons(job.changedShips > 0 || job.officerMoves() > 0 || job.coreMoves() > 0 || job.alterationMoves() > 0 || job.augmentMoves() > 0 || job.upgradeLevels() > 0 || job.traitAnswers() > 0 || job.specialistSkills() > 0 || !job.stored.isEmpty()
                 || !job.repairs.isEmpty() || !job.reverseW.isEmpty() || !job.reverseF.isEmpty());
     }
 
@@ -740,6 +756,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
                 int i = java.util.Arrays.asList(UP_IDS).indexOf(id);
                 JAOFleetOptions.set(UP_KEYS[i], upTypeBoxes[i].isChecked());
             }
+            else if ("specialists".equals(id) && specialistBox != null) JAOFleetOptions.set(JAOSpecialists.PICK, specialistBox.isChecked());
             else if ("traits".equals(id) && traitsBox != null) JAOFleetOptions.set(JAOTraits.ANSWER, traitsBox.isChecked());
             else if ("reverse".equals(id) && reverseBox != null) JAOFleetOptions.set(JAOFleetOptions.REVERSE, reverseBox.isChecked());
         } else if ("settings".equals(id)) {

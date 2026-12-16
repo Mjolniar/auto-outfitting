@@ -100,6 +100,9 @@ final class JAOFleetApply {
     /** Starship Legends trait suggestions (0.5.122): answered once the plan is done, when the box is ticked and there are any. */
     final boolean traitsOn;
     JAOTraits traits;
+    /** Specialist skill picks (0.5.138, Jaydee Proficiencies). */
+    final boolean specialistsOn;
+    JAOSpecialists specialists;
     /** Sector persistent data key of the "Place officers" box (per save; off by default). */
     static final String PLACE_OFFICERS = "jao_placeOfficers";
 
@@ -338,6 +341,9 @@ final class JAOFleetApply {
         boolean tOn = false;
         try { tOn = JAOLegends.present() && JAOTraits.answer(); } catch (Throwable ignored) { }
         traitsOn = tOn;
+        boolean spOn = false;
+        try { spOn = JAOSpecialists.present() && JAOSpecialists.pick(); } catch (Throwable ignored) { }
+        specialistsOn = spOn;
         // 0.5.126: augment fabrication (JAOAugments.FABRICATE) pays from the credit limit, ahead of shop items
         boolean fabOn = false;
         try { fabOn = JAOEsr.present() && JAOAugments.place() && JAOAugments.fabricate() && JAOAugments.bayHere(market) && JAOEsr.canFabricate(market); } catch (Throwable ignored) { }
@@ -386,6 +392,7 @@ final class JAOFleetApply {
         if (officers != null && !officers.done) return officers.progress();
         if (cores != null && !cores.done) return cores.progress();
         if (upgrades != null && !upgrades.done) return upgrades.progress();
+        if (specialists != null && !specialists.done && fleet.done) return specialists.progress();
         if (traits != null && !traits.done && fleet.done) return traits.progress();
         if (fleet.done && !summarized) return dmodScoring != null && !dmodScoring.done ? dmodScoring.progress() : "Listing the changes (" + Math.min(sumAt + 1, fleet.ships.size()) + " of " + fleet.ships.size() + ")";
         if (alterations != null && !alterations.done) return alterations.progress();
@@ -397,6 +404,8 @@ final class JAOFleetApply {
     int upgradeLevels() { return upgrades == null ? 0 : upgrades.buys.size(); }
 
     /** Trait suggestions the plan answers (0 without Starship Legends). */
+    int specialistSkills() { return specialists == null ? 0 : specialists.count(); }
+
     int traitAnswers() { return traits == null ? 0 : traits.answers(); }
 
     /** Officers the placement moves (0 without it). */
@@ -516,6 +525,19 @@ final class JAOFleetApply {
                 traits.done = true;
                 traits.picks.clear();
                 traits.lines.clear();
+            }
+        }
+        // 0.5.138: open skill points of specialists, on the planned fits
+        if (specialistsOn && specialists == null) {
+            try { specialists = new JAOSpecialists(fleet); }
+            catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: specialists couldn't be read", t); return true; }
+        }
+        if (specialists != null && !specialists.done) {
+            try {
+                if (!specialists.step()) return false;
+            } catch (Throwable t) {
+                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: weighing specialist skills failed; none is taken", t);
+                specialists.drop();
             }
         }
         return true;
@@ -770,7 +792,7 @@ final class JAOFleetApply {
     String applyMsg = "";
     private final Map<String, Integer> off = new TreeMap<>(), used = new TreeMap<>();
     private int missing, built, ships, crCharged, moved, strippedStored, boughtNow, augmentsPlaced, alterationsPlaced, coresPlaced, repaired, partsUsed, repairSpent,
-            levelsBought, stepsBought, traitsChanged, traitsKept;
+            levelsBought, stepsBought, traitsChanged, traitsKept, skillsTaken;
     private float crTaken, spentNow, levelsSpent;
     private final List<JAOFleetPlan.ShipPlan> todo = new ArrayList<>();
     /** Away from a market: each ship's variant as it was, so the game can charge the refit's CR once it's done. */
@@ -1074,6 +1096,10 @@ final class JAOFleetApply {
                 traitsKept = r[1];
             } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't answer the trait suggestions", t); }
         }
+        if (specialists != null) {
+            try { skillsTaken = specialists.apply(); }
+            catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't take the specialist skills", t); }
+        }
     }
 
     private String applyEnd() {
@@ -1149,6 +1175,7 @@ final class JAOFleetApply {
                 + (stepsBought > 0 ? " and " + stepsBought + " hull quality step" + (stepsBought == 1 ? "" : "s") : "") + " for " + Misc.getDGSCredits(levelsSpent) : "")
                 + (traitsChanged + traitsKept > 0 ? ", answered " + (traitsChanged + traitsKept) + " trait suggestion" + (traitsChanged + traitsKept == 1 ? "" : "s")
                 + " (" + traitsChanged + " taken)" : "")
+                + (skillsTaken > 0 ? ", took " + skillsTaken + " specialist skill" + (skillsTaken > 1 ? "s" : "") : "")
                 + (repaired > 0 ? ", removed the d-mods on " + repaired + " ship" + (repaired > 1 ? "s" : "") + " (" + (partsUsed > 0 ? partsUsed + " Domain-grade Parts" : "")
                         + (partsUsed > 0 && repairSpent > 0 ? ", " : "") + (repairSpent > 0 ? Misc.getDGSCredits(repairSpent) : "") + ")" : "")
                 + (strippedStored > 0 ? ", stripped " + strippedStored + " stored ship" + (strippedStored > 1 ? "s" : "") : "")

@@ -84,6 +84,8 @@ final class JAOShip implements JAOSearch.World {
     private final float fixedWeaponOp;
     /** Captain skills applied to the scratch stats (skill ids at elite or not), for the fit log. */
     final Set<String> captainSkills = new TreeSet<>();
+    /** The tags the loadout came with (0.5.138). */
+    private final Set<String> ownTags;
 
     /** budget = OP this search may spend (hull OP minus what it doesn't own). */
     JAOShip(ShipVariantAPI current, AutofitPluginDelegate delegate, MutableCharacterStatsAPI cstats, int budget, int maxVents, int maxCaps) {
@@ -96,6 +98,7 @@ final class JAOShip implements JAOSearch.World {
         size = Math.max(0, JAORatings.sizeIndex(hull.getHullSize()));
         work = current.clone();
         originalPerma = new java.util.HashSet<>(work.getPermaMods());
+        ownTags = new java.util.HashSet<>(work.getTags());
         paidMods = new java.util.HashSet<>(work.getNonBuiltInHullmods());
         paidMods.removeAll(work.getSMods());
         work.setNumFluxVents(0);
@@ -242,14 +245,18 @@ final class JAOShip implements JAOSearch.World {
             MutableCharacterStatsAPI cs = captain.getStats();
             ShipAPI.HullSize hs = hull.getHullSize();
             readSkillNumbers();
-            for (MutableCharacterStatsAPI.SkillLevelAPI sl : cs.getSkillsCopy()) {
-                com.fs.starfarer.api.characters.SkillSpecAPI skill = sl == null ? null : sl.getSkill();
-                if (skill == null || skill.getEffectsAPI() == null) continue;
+            List<com.fs.starfarer.api.characters.SkillSpecAPI> skills = new ArrayList<>();
+            for (MutableCharacterStatsAPI.SkillLevelAPI sl : cs.getSkillsCopy()) if (sl != null && sl.getSkill() != null) skills.add(sl.getSkill());
+            // 0.5.138: a specialist's next skill, scored before it's taken (JAOSpecialists)
+            List<com.fs.starfarer.api.characters.SkillSpecAPI> extra = delegate instanceof JAOFleetPlan.PlanDelegate ? ((JAOFleetPlan.PlanDelegate) delegate).extraSkills : null;
+            if (extra != null) for (com.fs.starfarer.api.characters.SkillSpecAPI x : extra) if (!skills.contains(x)) skills.add(x);
+            for (com.fs.starfarer.api.characters.SkillSpecAPI skill : skills) {
+                if (skill.getEffectsAPI() == null) continue;
                 List<com.fs.starfarer.api.characters.SkillSpecAPI.SkillEffectSpecAPI> effects = skill.getEffectsAPI();
                 for (int i = 0; i < effects.size(); i++) {
                     com.fs.starfarer.api.characters.SkillSpecAPI.SkillEffectSpecAPI e = effects.get(i);
                     if (e == null || e.getType() != com.fs.starfarer.api.characters.SkillEffectType.SHIP) continue;
-                    float level = cs.getSkillLevel(e.getGoverningSkill());
+                    float level = extra != null && extra.contains(skill) ? Math.max(1f, cs.getSkillLevel(e.getGoverningSkill())) : cs.getSkillLevel(e.getGoverningSkill());
                     if (level < e.getRequiredSkillLevel()) continue;
                     com.fs.starfarer.api.characters.ShipSkillEffect fx = e.getAsShipEffect();
                     if (fx == null) continue;
@@ -265,6 +272,8 @@ final class JAOShip implements JAOSearch.World {
                     }
                 }
             }
+            // Cerebral Symbiance marks the ship's loadout while it's applied; the test loadout doesn't keep the mark
+            for (String[] r : JAORatings.rulesOf("core_free_skill")) if (!r[2].isEmpty() && !ownTags.contains(r[2])) work.removeTag(r[2]);
         } catch (Throwable t) {
             warnSkill("captain", t);
         }
@@ -842,6 +851,7 @@ final class JAOShip implements JAOSearch.World {
             switch (r[0]) {
                 case "hull_regen": case "shield_taken": case "beams_hard": case "range_mult": case "weapon_range": case "range_band": has = work.hasHullMod(r[1]); break;
                 case "combat": has = work.hasHullMod(r[1]); break;
+                case "skill_combat": has = captainSkills.contains(r[1]); break;
                 default: continue;
             }
             if (!has) continue;
@@ -864,6 +874,14 @@ final class JAOShip implements JAOSearch.World {
                         JAOModel.applySystem(s, v[0].trim(), Float.parseFloat(v[1].trim()), Float.parseFloat(v[2].trim()), 1f);
                         break;
                     }
+                    case "skill_combat":
+                        // 0.5.138: the same KIND:mult:share[:conditions] as combat, several split by ;
+                        for (String part : r[2].split(";")) {
+                            String[] v = part.split(":");
+                            if (v.length < 3 || (v.length > 3 && !conditionsMet(v[3]))) continue;
+                            JAOModel.applySystem(s, v[0].trim(), Float.parseFloat(v[1].trim()), Float.parseFloat(v[2].trim()), 1f);
+                        }
+                        break;
                     case "beams_hard":
                         if (r[2].isEmpty()) s.hardBeamsAll = true;
                         else {

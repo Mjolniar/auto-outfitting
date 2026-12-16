@@ -574,6 +574,10 @@ final class JAOModel {
          * Militarized Subsystems, XIV hulls, Faulty Power Grid, and the ship's time rate on dissipation.
          */
         float ventScale = 1f, capScale = 1f;
+        /** 0.5.138: capacity and dissipation each pair of a capacitor and a vent adds (Jaydee's Deep Eutectic Grid). */
+        float pairCap, pairDiss;
+        /** 0.5.138: time rate per missile fired a second, up to misTimeCap (Dancing); share of missed gun shots that come back (Perfect Prediction). */
+        float misTime, misTimeCap, missedBack;
         /** 0.5.136: dissipation and hard flux dissipation that run only near full flux (Fusion Cores, above 75%): hotShare() of them counts. */
         float hotDiss = 1f, hotHard;
         /** 0.5.136: hit strength against armor, weapon and engine repair time, the least share of armor that stays. */
@@ -671,6 +675,7 @@ final class JAOModel {
             s.ventScale = ventScale; s.capScale = capScale; s.hotDiss = hotDiss; s.hotHard = hotHard; s.hitMult = hitMult; s.repairTime = repairTime; s.minArmor = minArmor;
             s.phaseCost = phaseCost; s.eqAdd = eqAdd; s.eqCap = eqCap;
             s.lidarBig = lidarBig; s.efSmall = efSmall; s.efMedium = efMedium; s.efCap = efCap;
+            s.pairCap = pairCap; s.pairDiss = pairDiss; s.misTime = misTime; s.misTimeCap = misTimeCap; s.missedBack = missedBack;
             s.bandLow = bandLow; s.bandHigh = bandHigh; s.bandMinus = bandMinus; s.unguided = unguided;
             return s;
         }
@@ -1068,6 +1073,22 @@ final class JAOModel {
         return n;
     }
 
+    /** 0.5.138: missiles the ship's launchers fire a second over a fight: the steady rate, and magazines spread over it. */
+    static float missilesPerSecond(Ship s, List<Fit> fits, Params p) {
+        float n = 0f;
+        for (Fit f : fits) {
+            W w = f.w;
+            if (w.wing || w.beam || w.hullmod || w.cls != MIS || w.hit <= 0f) continue;
+            float rate = w.dps * s.rofMult[MIS];
+            if (w.pool > 0f) {
+                float spread = w.pool * s.ammoMult / Math.max(10f, p.fightSeconds);
+                rate += w.poolRate > 0f ? Math.min(spread, w.poolRate * s.rofMult[MIS]) : spread;
+            }
+            n += rate / w.hit;
+        }
+        return n;
+    }
+
     /**
      * Shrouded Thunderhead's bolts a second (ShroudedThunderheadHullmod): every refire seconds it tries, when a non-beam
      * hit landed in the last recent seconds, and picks one of the recent hits (weight: hits in the last window seconds,
@@ -1155,7 +1176,13 @@ final class JAOModel {
             case "WING": if (cls.equals("REFIT")) s.deck /= eff; else s.deck *= eff; break;
             case "VENT": s.diss += mult * share; break;
             // uses a fight x share; each use saves about one 10 s launcher cycle of a 90 s fight
-            case "MIS": if (cls.equals("COOLDOWN")) s.misRate *= 1f + mult * share * 10f / 90f; break;
+            case "MIS":
+                if (cls.equals("COOLDOWN")) s.misRate *= 1f + mult * share * 10f / 90f;
+                // 0.5.138: the time rate for each missile fired a second, and (in the share's place) its most
+                else if (cls.equals("TIME")) { s.misTime = mult; s.misTimeCap = uptime; }
+                break;
+            case "PAIR": if (cls.equals("CAP")) s.pairCap += mult * share; else if (cls.equals("DISS")) s.pairDiss += mult * share; break;
+            case "MISSED": if (cls.equals("BACK")) s.missedBack = clamp(s.missedBack + mult * share, 0f, 1f); break;
             case "NET_HARDPOINT": s.lidarHp *= eff; break;
             case "NET_NONSMALL": s.lidarBig *= eff; break;
             case "PD": if (cls.equals("NEED")) s.pdNeedMult *= eff; break;
@@ -1195,6 +1222,10 @@ final class JAOModel {
     static float evaluate(Ship s, List<Fit> fits, Params p, Map<String, Float> out) {
         if (!s.hullmodWeapons.isEmpty()) fits = withHullmodWeapons(s, fits);
         if (s.unguided) fits = straightMissiles(fits);
+        if (s.misTime > 0f) {
+            float t = Math.min(s.misTimeCap, s.misTime * missilesPerSecond(s, fits, p));
+            if (t > 0.001f) { s = s.copy(); applySystem(s, "TIME", 1f + t, 1f, 1f); }
+        }
         int n = fits.size();
         Eff[] e = new Eff[n];
         float load = 0f, rminAll = Float.MAX_VALUE, hullmodLoad = 0f;
@@ -1634,7 +1665,9 @@ final class JAOModel {
         float[] eff = new float[n], effB = new float[n];
         for (int i = 0; i < n; i++) {
             Fit fit = fits.get(i);
-            float acc = (ship != null && ship.guidance && fit.w.cls == MIS && fit.w.guidedPoor ? 1f : accuracy(fit.w, t.size, spreadMult, ship == null ? 1f : ship.projSpeedMult)) * (ship == null ? 1f : track(fit, ship, ts));
+            float hits = ship != null && ship.guidance && fit.w.cls == MIS && fit.w.guidedPoor ? 1f : accuracy(fit.w, t.size, spreadMult, ship == null ? 1f : ship.projSpeedMult);
+            if (ship != null && ship.missedBack > 0f && fit.w.cls != MIS && !fit.w.beam && !fit.w.wing && !fit.w.hullmod) hits += Math.max(0f, 1f - hits) * ship.missedBack;
+            float acc = hits * (ship == null ? 1f : track(fit, ship, ts));
             eff[i] = effAll[i] * acc;
             effB[i] = effBurst[i] * acc;
         }
@@ -2024,8 +2057,9 @@ final class JAOModel {
     static Ship withFlux(Ship base, int vents, int caps) {
         Ship s = base.copy();
         s.vents = vents; s.caps = caps;
-        s.diss += vents * 10f * s.ventScale;
-        s.cap += caps * 200f * s.capScale;
+        int pairs = Math.min(vents, caps);
+        s.diss += (vents * 10f + pairs * s.pairDiss) * s.ventScale;
+        s.cap += (caps * 200f + pairs * s.pairCap) * s.capScale;
         return s;
     }
 

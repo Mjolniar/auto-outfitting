@@ -993,6 +993,20 @@ final class JAOFleetPlan {
         return new JAOOptimizer(plugin, variantOf.apply(m).clone(), d, JAOSettings.style, false, true).scoreAsIs();
     }
 
+    /** The build score of this loadout under this captain with skills they don't have yet (0.5.138, JAOSpecialists). */
+    float scoreWithSkills(FleetMemberAPI m, ShipVariantAPI v, com.fs.starfarer.api.characters.PersonAPI c, List<com.fs.starfarer.api.characters.SkillSpecAPI> extra) {
+        PlanDelegate d = delegate(m, new ArrayList<>());
+        d.captainSet = true;
+        d.captain = c;
+        d.extraSkills = extra;
+        return new JAOOptimizer(plugin, v.clone(), d, JAOSettings.style, false, true).scoreAsIs();
+    }
+
+    /** The captain this ship is planned under: the one the placement gives it, else its own (0.5.138). */
+    com.fs.starfarer.api.characters.PersonAPI captainOf(FleetMemberAPI m) {
+        return captains.containsKey(m.getId()) ? captains.get(m.getId()) : m.getCaptain();
+    }
+
     /** A build score and the ship it was read from (0.5.137). */
     static final class CoreScore {
         final float score;
@@ -1106,6 +1120,8 @@ final class JAOFleetPlan {
         /** ESR hull quality (0.5.116): plan the ship at this quality (0: its own). */
         float upgradeQuality;
         com.fs.starfarer.api.characters.PersonAPI captain;
+        /** 0.5.138: skills the captain is scored with on top of their own. */
+        List<com.fs.starfarer.api.characters.SkillSpecAPI> extraSkills;
 
         PlanDelegate(List<AvailableWeapon> weapons, List<AvailableFighter> fighters, FleetMemberAPI member, List<String> hullmods) {
             this.weapons = weapons; this.fighters = fighters; this.member = member; this.hullmods = hullmods;
