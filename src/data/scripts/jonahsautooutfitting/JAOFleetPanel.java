@@ -32,7 +32,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     /** Opens Fleet analysis (null: no button). */
     final Runnable analysis;
     boolean failed;
-    ButtonAPI apply, storageBox, storedBox, legalBox, blackBox, smodsBox, changeBox, officersBox, augmentsBox;
+    ButtonAPI apply, storageBox, storedBox, legalBox, blackBox, smodsBox, changeBox, officersBox, augmentsBox, alterationsBox;
     /** 0.5.114: ESR upgrade levels (JAOUpgrades): the box, materials, overclock and one box per ship type. */
     ButtonAPI upgradesBox, upMaterialsBox, upOverclockBox, upQualityBox, upFillBox;
     /** 0.5.126: ESR augment fabrication (JAOAugments.FABRICATE). */
@@ -298,6 +298,12 @@ final class JAOFleetPanel extends JAOOverlayPanel {
                         + " to the ship's build score per 10,000 credits, the same bar an upgrade level has. They cost ESR's price in credits and come out of the credit limit before anything else."), 0f, g);
             }
         }
+        alterationsBox = null;
+        if (JAOAlterations.present()) {
+            alterationsBox = box(t, "Place alterations", "alterations", JAOAlterations.place());
+            t.addPara("Hull alterations go to whichever ship they help the most, from your cargo, the storage here and the ships that have one now. "
+                    + "Efficient Procedures goes to the ships that cost the most to run. AI Conversion, the crew conversions, Primordial Stream and Delta Assistant are left to you.", 0f, g);
+        }
         // 0.5.114 (user 12/09): Extra System Reloaded upgrade levels, bought at the bay from what the credit limit has left
         upgradesBox = null;
         upMaterialsBox = null;
@@ -481,6 +487,12 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             if (moves > 0) list.addPara("Officers: %s move to wherever they help the fleet the most. You and any AI cores stay put.", 2f, h, "" + moves);
             else list.addPara("Officers: every officer's already where they help the fleet the most.", 2f, g);
         }
+        if (job.alterations != null && job.alterations.any()) {
+            int moves = job.alterationMoves();
+            if (moves > 0) list.addPara("Alterations: %s ships change their hull alteration, and each one goes to whichever ship it helps the most.", 2f, h, "" + moves);
+            else list.addPara("Alterations: every hull alteration's already on the ship it helps the most.", 2f, g);
+            if (!job.alterations.unused.isEmpty()) list.addPara(esc("Alterations not placed: " + String.join(", ", job.alterations.unused) + "."), 2f, g);
+        }
         if (job.augments != null && job.augments.any()) {
             int moves = job.augmentMoves();
             if (moves > 0) list.addPara("Augments: %s ships change augments, and each one goes to whichever ship it helps the most.", 2f, h, "" + moves);
@@ -514,6 +526,10 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         if (job.officers != null && !job.officers.moves.isEmpty()) {
             list.addPara("Officers", 8f, h);
             for (String m : job.officers.moves) list.addPara("    " + esc(m), 0f, text);
+        }
+        if (job.alterations != null && !job.alterations.moves.isEmpty()) {
+            list.addPara("Alterations", 8f, h);
+            for (String m : job.alterations.moves) list.addPara("    " + esc(m), 0f, text);
         }
         if (job.augments != null && !job.augments.moves.isEmpty()) {
             list.addPara("Augments", 8f, h);
@@ -556,7 +572,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         }
         place(list, 10f, 75f);
         // 0.5.102: d-mod repairs and reverse engineering sends count too (a plan with only those couldn't be applied)
-        planButtons(job.changedShips > 0 || job.officerMoves() > 0 || job.augmentMoves() > 0 || job.upgradeLevels() > 0 || job.traitAnswers() > 0 || !job.stored.isEmpty()
+        planButtons(job.changedShips > 0 || job.officerMoves() > 0 || job.alterationMoves() > 0 || job.augmentMoves() > 0 || job.upgradeLevels() > 0 || job.traitAnswers() > 0 || !job.stored.isEmpty()
                 || !job.repairs.isEmpty() || !job.reverseW.isEmpty() || !job.reverseF.isEmpty());
     }
 
@@ -693,6 +709,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             }
             else if ("officers".equals(id) && officersBox != null) JAOFleetApply.setPlaceOfficers(officersBox.isChecked());
             else if ("augments".equals(id) && augmentsBox != null) JAOAugments.setPlace(augmentsBox.isChecked());
+            else if ("alterations".equals(id) && alterationsBox != null) JAOAlterations.setPlace(alterationsBox.isChecked());
             else if ("upgrades".equals(id) && upgradesBox != null) JAOFleetOptions.set(JAOUpgrades.BUY, upgradesBox.isChecked());
             else if ("upMaterials".equals(id) && upMaterialsBox != null) JAOFleetOptions.set(JAOUpgrades.MATERIALS, upMaterialsBox.isChecked());
             else if ("upOverclock".equals(id) && upOverclockBox != null) JAOFleetOptions.set(JAOUpgrades.OVERCLOCK, upOverclockBox.isChecked());

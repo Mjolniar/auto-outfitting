@@ -587,3 +587,19 @@ wing_value,scarp_wing,1.19,"HPST Scarp: system Canister Flak, 5 x 200 HE a use, 
 combat,heavyarmor,TAKEN_ARMOR:0.75:1:HULL=kol_alysse|kol_larkspur|kol_libra|kol_lotus|kol_lunaria|kol_marigold|kol_mimosa|kol_snowdrop|kol_sundew|kol_tamarisk,Knights of Ludd: Knight Refit gives every armor module the ship's Heavy Armor. Module armor damage x0.35 to x0.64. Counted as ship armor damage x0.75 (judgment: modules take about half the hits).
 combat,reinforcedhull,TAKEN_HULL:0.85:1:HULL=kol_alysse|kol_larkspur|kol_libra|kol_lotus|kol_lunaria|kol_marigold|kol_mimosa|kol_snowdrop|kol_sundew|kol_tamarisk,Knights of Ludd: Knight Refit gives every module the ship's Reinforced Bulkheads. Module hull damage x0.71. Counted as x0.85 (judgment).
 combat,blast_doors,TAKEN_HULL:0.92:1:HULL=kol_alysse|kol_larkspur|kol_libra|kol_lotus|kol_lunaria|kol_marigold|kol_mimosa|kol_snowdrop|kol_sundew|kol_tamarisk,Knights of Ludd: Knight Refit gives every module the ship's Blast Doors. Module hull damage x0.83. Counted as x0.92 (judgment).
+# 0.5.135: hull alterations for Optimize fleet (JAOAlterations). alteration_manual: left to the player, and a ship with one keeps it.
+alteration_manual,rat_automated_conversion,,RAT AI Conversion: the ship takes AI cores and no crew
+alteration_manual,rat_*_conversion,,RAT Abyssal Crew Conversions: they change the crew and the officer
+alteration_manual,rat_primordial_stream,,"RAT Primordial Stream: built for Time and Space core captains"
+alteration_manual,rat_delta_assistant,,RAT Delta Assistant: needs a skill picked on the refit screen
+combat,rat_timegear,TIME:1.12:1,"RAT Temporal Gear: time x(1 + 0.25 x flux level) from advanceInCombat; average flux level 0.5 (judgment)"
+combat,rat_phase_stabiliser,DISS:1.5:0.4,"RAT Phase Stabiliser: time x1.5 while phased, 40% of a fight (judgment); no weapon fires then"
+combat,rat_phase_stabiliser,SPEED:1.5:0.4,"RAT Phase Stabiliser: as above, distance covered"
+combat,rat_boost_redirector,REGEN:1.75:0.2,"RAT Boost Redirector: ballistic and energy ammo regeneration x1.75 while the zero-flux boost runs, 20% of a fight (judgment)"
+combat,rat_boost_redirector,SPEED:0.5:0.06,"RAT Boost Redirector: zero-flux boost x0.5 (judgment: 3% of average speed)"
+combat,rat_soft_shields,TAKEN_SHIELD:0.9:1,"RAT Soft Shields: 20% of the shield's hard flux becomes soft flux, about half of it is dissipated in the fight (judgment)"
+combat,rat_plasmaticShield,TAKEN_ALL:0.95:1,"RAT Plasmatic Shield: an extra shield (1000 flux at 0.4) for 10 s of a 26 s cycle (judgment)"
+combat,rat_magneticStorm,PD_NEED:0.95:1,"RAT Magnetic Storm: arcs at missiles and fighters within 250 for 5 s of a 22 s cycle, 10 damage each (judgment)"
+fit_anyway,Stella_Tempestas7s,,"Rumours of Neoteric Designs Stella Tempestas: no_autofit on the hull; 13 ordinary mounts, 300 OP"
+fit_anyway,khe_tesseract,,"Khe's Tech Phase-Warped Tesseract: no_autofit on the hull; 11 ordinary universal mounts, 138 OP"
+fit_anyway,khe_facet,,"Khe's Tech Phase-Warped Facet: as khe_tesseract"

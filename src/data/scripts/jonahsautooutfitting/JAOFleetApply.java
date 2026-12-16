@@ -86,6 +86,8 @@ final class JAOFleetApply {
     final JAOAugments augments;
     /** ESR is installed and "Place augments" is ticked, but there is no Extra Systems bay here. */
     final boolean augmentsAway;
+    /** RAT hull alteration placement (0.5.135), when RAT is installed and "Place alterations" is ticked; else null. */
+    final JAOAlterations alterations;
     /**
      * ESR upgrade levels (0.5.114): "Buy upgrade levels" is ticked, ESR's upgrade calls work and the bay is here (upgradesOn);
      * the planner is made once the fleet plan and the repairs are done (what the credit limit has left). upgradesAway: the
@@ -357,6 +359,10 @@ final class JAOFleetApply {
             try { o = new JAOOfficers(fleet); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: officer placement couldn't start", t); }
         }
         officers = o;
+        JAOAlterations al = null;
+        try { if (JAOAlterations.present() && JAOAlterations.place()) al = new JAOAlterations(fleet, cargo, storage, market); }
+        catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: alteration placement couldn't start", t); }
+        alterations = al;
         JAOAugments a = null;
         boolean away = false;
         if (JAOEsr.present() && JAOAugments.place()) {
@@ -374,6 +380,7 @@ final class JAOFleetApply {
         if (upgrades != null && !upgrades.done) return upgrades.progress();
         if (traits != null && !traits.done && fleet.done) return traits.progress();
         if (fleet.done && !summarized) return dmodScoring != null && !dmodScoring.done ? dmodScoring.progress() : "Listing the changes (" + Math.min(sumAt + 1, fleet.ships.size()) + " of " + fleet.ships.size() + ")";
+        if (alterations != null && !alterations.done) return alterations.progress();
         return augments != null && !augments.done ? augments.progress() : fleet.progress();
     }
 
@@ -404,6 +411,9 @@ final class JAOFleetApply {
         return fleet.creditsLeft == Double.MAX_VALUE ? Math.max(0, creditLimit - fabSpent()) : Math.min(creditLimit, fleet.creditsLeft);
     }
 
+    /** Ships whose alteration the placement changes (0 without it). */
+    int alterationMoves() { return alterations == null ? 0 : alterations.moves.size(); }
+
     /** Ships whose augments the placement changes (0 without it). */
     int augmentMoves() { return augments == null ? 0 : augments.moves.size(); }
 
@@ -419,6 +429,16 @@ final class JAOFleetApply {
                 officers.captains.clear();
                 officers.moves.clear();
                 fleet.captains.clear();
+            }
+            return false;
+        }
+        // 0.5.135: then hull alterations: augments and fits are for the ships with their new alterations
+        if (alterations != null && !alterations.done) {
+            try {
+                if (!alterations.step(budgetMs)) return false;
+            } catch (Throwable t) {
+                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: alteration placement failed; ships keep their alterations", t);
+                alterations.drop();
             }
             return false;
         }
@@ -728,7 +748,7 @@ final class JAOFleetApply {
     /** What the apply did, once applyStep returns true. */
     String applyMsg = "";
     private final Map<String, Integer> off = new TreeMap<>(), used = new TreeMap<>();
-    private int missing, built, ships, crCharged, moved, strippedStored, boughtNow, augmentsPlaced, repaired, partsUsed, repairSpent,
+    private int missing, built, ships, crCharged, moved, strippedStored, boughtNow, augmentsPlaced, alterationsPlaced, repaired, partsUsed, repairSpent,
             levelsBought, stepsBought, traitsChanged, traitsKept;
     private float crTaken, spentNow, levelsSpent;
     private final List<JAOFleetPlan.ShipPlan> todo = new ArrayList<>();
@@ -767,7 +787,7 @@ final class JAOFleetApply {
     private void applyUnit() {
         switch (apPhase) {
             case 0: applyBegin(); applyNext(); break;
-            case AP_STRIP: if (apAt < todo.size()) applyStripPlanned(todo.get(apAt++)); else { applyReadStored(); applyNext(); } break;
+            case AP_STRIP: if (apAt < todo.size()) applyStripPlanned(todo.get(apAt++)); else { applyAlterations(); applyReadStored(); applyNext(); } break;
             case AP_STORED: if (apAt < stored.size()) applyStripStored(stored.get(apAt++)); else applyNext(); break;
             case AP_BUY: if (apAt < todo.size()) applyBuy(todo.get(apAt++)); else applyNext(); break;
             case AP_FIT: if (apAt < todo.size()) applyFit(todo.get(apAt++)); else applyNext(); break;
@@ -823,6 +843,13 @@ final class JAOFleetApply {
         } catch (Throwable t) {
             Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't strip " + s.name, t);
         }
+    }
+
+    // 1a. 0.5.135: hull alterations change ships while their bays are empty, before the fits (which never add one themselves)
+    private void applyAlterations() {
+        if (alterations == null) return;
+        try { alterationsPlaced = alterations.apply(m -> live(m, true)); }
+        catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't move the alterations", t); }
     }
 
     // 1b. the stored ships' weapons and LPCs into cargo too ("Strip stored ships")
@@ -1080,6 +1107,7 @@ final class JAOFleetApply {
                 + (boughtNow > 0 ? ", bought " + boughtNow + " weapons and LPCs for " + Misc.getDGSCredits(spentNow) : "")
                 + (changedSmods > 0 ? ", changed " + changedSmods + " s-mod" + (changedSmods > 1 ? "s" : "") + " for " + Misc.getDGSCredits(changeSpent) : "")
                 + (moved > 0 ? ", moved " + moved + " officer" + (moved > 1 ? "s" : "") : "")
+                + (alterationsPlaced > 0 ? ", installed " + alterationsPlaced + " alteration" + (alterationsPlaced > 1 ? "s" : "") : "")
                 + (augmentsPlaced > 0 ? ", installed " + augmentsPlaced + " augment" + (augmentsPlaced > 1 ? "s" : "") : "")
                 + (augments != null && augments.fabMade > 0 ? ", fabricated " + augments.fabMade + " augment" + (augments.fabMade > 1 ? "s" : "") + " for " + Misc.getDGSCredits((float) augments.fabPaid) : "")
                 + (levelsBought + stepsBought > 0 ? ", bought " + levelsBought + " upgrade level" + (levelsBought == 1 ? "" : "s")
@@ -1254,7 +1282,8 @@ final class JAOFleetApply {
         List<String> newS = new ArrayList<>();
         for (String id : plan.getSMods()) if (!v.getSMods().contains(id) && !s.smodsBought.contains(id)) newS.add(id);
         for (String id : plan.getNonBuiltInHullmods()) {
-            if (newS.contains(id) || v.hasHullMod(id)) continue;
+            // 0.5.135: an alteration goes on only with its item (applyAlterations)
+            if (newS.contains(id) || v.hasHullMod(id) || JAOAlterations.alteration(id)) continue;
             // 0.5.60: a hullmod whose item isn't there any more stays off (the game would install it without taking one)
             if (!itemThere(id, s.member, v)) {
                 Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: Optimize fleet: no item left for " + id + " on " + s.name + "; left off");

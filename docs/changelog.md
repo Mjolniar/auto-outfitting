@@ -1,5 +1,15 @@
 # Patch notes
 
+## 0.5.135 - 2026-12-16
+
+- Random Assortment of Things: Optimize fleet places hull alterations. Each one in cargo, in this market's storage or on a ship goes to the ship where it adds the most to the build score for the ship's deployment points. One per ship.
+- Random Assortment of Things: Alterations that raise burn go to the civilian ships that slow the fleet, when there are enough for all of the slowest. The ones that save supplies and fuel go to the free ships that cost the most to run.
+- Random Assortment of Things: "Place alterations" in the Optimize fleet panel turns placement on or off for the save. On by default. The panel lists every change before Apply.
+- Random Assortment of Things: AI Conversion, the crew conversions, Primordial Stream and Delta Assistant stay where they are.
+- Random Assortment of Things: Temporal Gear, Phase Stabiliser, Boost Redirector, Soft Shields, Plasmatic Shield and Magnetic Storm count in build scores.
+- Rumours of Neoteric Designs: Fixed Optimize fleet skipping the Stella Tempestas. It gets weapons, hullmods and s-mods.
+- Khe's Tech: Fixed Optimize fleet skipping the Phase-Warped Tesseract and the Phase-Warped Facet. They get weapons, hullmods and s-mods.
+
 ## 0.5.134 - 2026-12-15
 
 - Refit screen: Fixed Fleet analysis and Lock this ship sitting in separate corners or missing. The four buttons fill two columns right of Autofit. Reported by Miiira.
