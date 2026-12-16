@@ -379,9 +379,9 @@ final class JAOUpgrades {
             // a ship kept as it is (the refit screen's ship on its stock loadout, a no_autofit hull) still takes levels:
             // they don't touch its loadout. A locked ship is left out of everything.
             if (s.locked || s.hired || m == null || m.isFighterWing() || m.isMothballed()) continue;
-            if (!typeOn(m.getHullSpec().getHullSize(), s.civilian)) continue;
+            if (!typeOn(m.getHullSpec().getHullSize(), s.support())) continue;
             if (order == FLAGSHIP_ONLY && !m.isFlagship()) continue;
-            if (pickFor(s).length == 0 && s.civilian && !fill) continue;
+            if (pickFor(s).length == 0 && s.support() && !fill) continue;
             all.add(s);
         }
         Comparator<JAOFleetPlan.ShipPlan> bySize = Comparator.comparingInt((JAOFleetPlan.ShipPlan s) -> -s.member.getHullSpec().getHullSize().ordinal())
@@ -406,9 +406,9 @@ final class JAOUpgrades {
         for (int i = 0; i < n; i++) {
             Arrays.fill(gain[i], Float.NaN);
             JAOFleetPlan.ShipPlan s = ships.get(i);
-            try { role[i] = s.civilian ? JAORole.CIVILIAN : JAOOptimizer.roleOf(s.member.getHullSpec()); } catch (Throwable t) { role[i] = null; }
+            try { role[i] = s.support() ? JAORole.CIVILIAN : JAOOptimizer.roleOf(s.member.getHullSpec()); } catch (Throwable t) { role[i] = null; }
             Map<String, Float> rw = role[i] == null ? null : JAOSettings.esrRoleWeights.get(role[i]);
-            Map<String, Float> sw = s.civilian ? null : JAOSettings.esrSizeWeights.get(s.member.getHullSpec().getHullSize());
+            Map<String, Float> sw = s.support() ? null : JAOSettings.esrSizeWeights.get(s.member.getHullSpec().getHullSize());
             for (int c = 0; c < u; c++) {
                 weight[i][c] = weight(ids[c], JAOSettings.esrWeights, rw, sw);
                 named[i][c] = JAOSettings.esrWeights.containsKey(ids[c]) || (rw != null && rw.containsKey(ids[c])) || (sw != null && sw.containsKey(ids[c]));
@@ -421,7 +421,7 @@ final class JAOUpgrades {
 
     /** The fixed list for this ship: the civilian list for a civilian plan, else "Upgrades for warships, in order" (empty: by gain). */
     private static String[] pickFor(JAOFleetPlan.ShipPlan s) {
-        return s.civilian ? JAOSettings.esrCivilianPick : JAOSettings.esrPick;
+        return s.support() ? JAOSettings.esrCivilianPick : JAOSettings.esrPick;
     }
 
     /** The level the plan gives this upgrade on this ship (its own level plus the planned ones). */
@@ -552,8 +552,8 @@ final class JAOUpgrades {
         boolean isQ = u == qCell;
         fillTiers[s][u] = -1;
         try {
-            if (skip.contains(id) || (!sp.civilian && weight[s][u] <= 0f)) return;
-            int tier = fillTier(sp.civilian, !isQ && JAOEsr.combatUpgrade(id), isQ, id);
+            if (skip.contains(id) || (!sp.support() && weight[s][u] <= 0f)) return;
+            int tier = fillTier(sp.support(), !isQ && JAOEsr.combatUpgrade(id), isQ, id);
             if (tier < 0) return;
             int p;
             if (isQ) {
@@ -593,7 +593,7 @@ final class JAOUpgrades {
             String[] pick = pickFor(sp);
             boolean fixed = pick.length > 0;
             // a civilian ship with an empty list (planned only for the max-out phase) has no scored levels
-            if (sp.civilian && !fixed) { Arrays.fill(gain[s], -1f); return; }
+            if (sp.support() && !fixed) { Arrays.fill(gain[s], -1f); return; }
             List<String> picked = Arrays.asList(pick), skip = Arrays.asList(JAOSettings.esrSkip);
             int cap = cap(sp.member.getHullSpec().getHullSize(), overclock);
             int perRun = JAOSettings.esrPerShip;
@@ -641,7 +641,7 @@ final class JAOUpgrades {
                 }
                 // 0.5.125: on a warship logistics and conditioning also count their fleet worth, which the build score leaves out
                 float fleetGain = 0f;
-                if (!sp.civilian) {
+                if (!sp.support()) {
                     final float qa = qNow, qb = qWith;
                     fleetGain = base[s] * (fleetValue(next, l -> JAOEsr.power(l, qb)) - fleetValue(have, l -> JAOEsr.power(l, qa)));
                 }
@@ -670,7 +670,7 @@ final class JAOUpgrades {
         if (!materials && p > credits + 0.5) { cheapestDear = Math.min(cheapestDear, p); return 0f; }
         if (u != qCell && plannedLevel(sp, ids[u]) >= JAOEsr.maxLevel() && storyPoints <= 0) return 0f;
         String[] pick = pickFor(sp);
-        if (pick.length > 0) return listValue(Arrays.asList(pick).indexOf(ids[u]), u == qCell ? 0 : plannedLevel(sp, ids[u]), sp.civilian);
+        if (pick.length > 0) return listValue(Arrays.asList(pick).indexOf(ids[u]), u == qCell ? 0 : plannedLevel(sp, ids[u]), sp.support());
         float v = per10k(g * weight[s][u], base[s], p, JAOSettings.esrMinGain);
         return order == BEST_GAIN ? v * Math.max(1f, sp.member.getDeploymentPointsCost()) : v;
     }

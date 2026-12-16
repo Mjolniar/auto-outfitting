@@ -691,3 +691,59 @@ skill_combat,jdp_dancing,MIS_TIME:0.05:0.3,"JaydeePiracy Dancing: +0.5% time rat
 skill_combat,jdp_perfectprediction,MISSED_BACK:0.09:1,"JaydeePiracy Perfect Prediction: a shot that fades near an enemy has 50% to come back at 75% damage after 15 to 120 s; half of the misses fade near one and half of the rest come back in the fight (judgment)"
 skill_combat,jdp_appliedcontravention,DMG_BEM:1.1:1,"JaydeePiracy Applied Contravention: its code adds 10% of the base damage on top, ignoring armor"
 skill_combat,jdp_materielsubsumption,DMG_BEM:1.04:1,JaydeePiracy Materiel Subsumption: a disabled enemy can spawn an Aspect wing (judgment)
+# 0.5.139: leftovers (plans/2026-12-16-ao-leftovers/out). obtainable (weapon or wing id: a quest, shop, loot or research project gives it; a bound LPC with a row is fitted from cargo), vent_flux (hullmod -> flux a vent[;hullmod that lifts it])
+combat,rat_exogrid,TIME:1.1:1,"Exogrid (RAT Exotech: Thestia, Hypatia, Tylos, Arkas and 5 more): ExogridHullmod.advanceInCombat sets ship time x1.1 for the whole fight (decompiled line 158-159)"
+combat,A_S-F_GaderogaHullmod,FLUXSHOT_BEM:0.89:1,"Gaderoga (Gathima, Gatorbacker, Galsteel, Gaderoga, Genbura and 2 more): ASF_GaderogaHullmod.advanceInCombat weapon flux cost -30% x hull lost / 0.8 (REVENGE_SHOT 30, line 31, 98-113); 0.89 at 30% hull lost on average (judgment)"
+combat,A_S-F_GaderogaHullmod,ARMOR_REGEN:0.003:1,"Gaderoga: while venting, a random armor cell gets REPAIR_MULT x (2 + flux level) armor a second (80/150/250 by size, line 35-38, 117-125); about 3% of armor a second over a fight that vents about a tenth of the time (judgment)"
+hull_regen,uaf_auroranEngineering,0.002;12,"Auroran Engineering (58 UAF hulls): uaf_auroranEngineering listener repairs 3/6/9/12 hull a second by size (mag, line 57-61) after 3 s without the zero-flux boost, up to 30% of max hull a fight (line 66, 76-104); 0.2% of hull a second capped at 12 gives 3 on 1500 hull and 6 on 3000"
+system_speed,ttburndrive,55,THREAT Attack Drive: vanilla BurnDriveStats with burndrive timing 2/5/1/10 (THREAT TECH ship_systems.csv line 2); value of burndrive
+system_speed,ttcombat_burn,55,THREAT Combat Burn: vanilla CombatBurnStats; value of combat_burn
+system_speed,uaf_fusoDrive,55,"UAF Fuso Drive (Seiichi Kai, Fusoreina): vanilla BurnDriveStats, 1/5/1, cooldown 10; value of burndrive"
+system_speed,dpl_burndrive,67,"DPL Burn Drive (Orchestra A/B/C): vanilla BurnDriveStats, 2/7/1, cooldown 10: 7.5 of 20 s against 5.5 of 18 s for burndrive, 55 x 1.23"
+system_speed,zea_dawn_charge_drive,45,"Charge Drive (Bixi): a BurnDriveStats script (package not read), 0.8/1.8/1, cooldown 7: 2.7 of 10.6 s against 0.306 for burndrive, 55 x 0.82"
+combat,quantum_damper7s,TAKEN_ARMOR:0.25:0.03,"Quantum Damper: armor damage taken x0.25 while overloaded at or below 0.75 hard flux level (Quantum_damper7s javap: getArmorDamageTakenMult 0.25, getHardFluxLevel 0.75, isOverloaded). Share 0.03 (judgment: part of the overload time in a 90 s fight)."
+combat,quantum_damper7s,TAKEN_HULL:0.25:0.03,Quantum Damper: hull damage taken x0.25 in the same window (getHullDamageTakenMult 0.25).
+combat,vice_adaptive_temporal_shell,TIME:1.1:1,"Adaptive Temporal Shell: getTimeMult x1.1 in applyEffectsAfterShipCreation (TIME_ACCELERATION_BONUS 10), which the scratch member never shows. Shield damage taken x1.25 stays in the stats as the drawback."
+combat,valk_peakfire,ROF_BE:1.2:0.25:NOSMOD=valk_peakfire,"Archon Tuning - Peakfire: ballistic and energy rate of fire +20% once a timer of 0.1 x peak CR time fills while non-PD guns fire (valk_PeakFire javap: getPeakCRDuration, 0.1, 0.2). Share 0.25 (judgment: 18-72 s to fill on Valkyrian hulls, drains at half rate)."
+combat,valk_peakfire,FLUXSHOT_BE:0.8:0.25:NOSMOD=valk_peakfire,Archon Tuning - Peakfire: ballistic and energy flux cost -20% in the same window.
+combat,valk_peakfire,ROF_BE:1.2:0.5:SMOD=valk_peakfire,"Archon Tuning - Peakfire s-mod: timer x0.5 (isSMod, 0.5). Share 0.5 (judgment)."
+combat,valk_peakfire,FLUXSHOT_BE:0.8:0.5:SMOD=valk_peakfire,Archon Tuning - Peakfire s-mod: flux cost -20% in the same window.
+obtainable,IndEvo_cryoartillery,,Industrial Evolution research project blueprint (ResearchProjectTemplateRepo)
+obtainable,IndEvo_degrader,,Industrial Evolution research project blueprint (ResearchProjectTemplateRepo)
+obtainable,IndEvo_causalitygun,,Industrial Evolution research project blueprint (ResearchProjectTemplateRepo)
+obtainable,IndEvo_pulsedcarbine,,Industrial Evolution research project blueprint (ResearchProjectTemplateRepo)
+obtainable,IndEvo_riftgun,,Industrial Evolution research project blueprint (ResearchProjectTemplateRepo)
+obtainable,hartpulse,,Industrial Evolution research project blueprint (ResearchProjectTemplateRepo)
+obtainable,dpl_black_hole,,Domain Phase Lab: Ross trades it (dpl_RossTradeCMD)
+obtainable,dpl_jingle,,Domain Phase Lab: Ross trades it (dpl_RossTradeCMD)
+obtainable,dpl_nova_blaster,,Domain Phase Lab: Ross trades it (dpl_RossTradeCMD)
+obtainable,dpl_dre,,Domain Phase Lab: Ross trades it (dpl_RossTradeCMD)
+obtainable,dpl_chants,,Domain Phase Lab: Ross trades it (dpl_RossTradeCMD)
+obtainable,dpl_vaporizer,,Domain Phase Lab: Ross trades it (dpl_RossTradeCMD)
+obtainable,dpl_arc_blaster,,Domain Phase Lab: Ross trades it (dpl_RossTradeCMD)
+obtainable,dpl_gunboat_wing,,Domain Phase Lab: quest gift (rules.csv AddRemoveAnyItem)
+obtainable,dpl_song_of_spirit_wing,,Domain Phase Lab: quest gift (rules.csv AddRemoveAnyItem)
+obtainable,yunru_magnetron,,drops from salvage or a contract reward
+obtainable,armaa_basilisk,,drops from salvage or a contract reward
+obtainable,armaa_guardual_wing,,drops from salvage or a contract reward
+obtainable,gungnir_railgun,,Ashes of the Domain: Nexus Core delivers it to storage
+obtainable,cs_stellartune,,Crab Shack: found in a wreck or won from a boss
+obtainable,cs_rainbowCrystalStaff,,Crab Shack: found in a wreck or won from a boss
+obtainable,sbe_modular_ix,,IX Revival: Remove Soliton Burst Emitter puts it in cargo (RemoveSBEButton)
+obtainable,uaf_ace_wing_taufan,,UAF keycard shop (uaf_keycard_shop_data.csv)
+obtainable,uaf_ace_wing_hyperaria,,UAF keycard shop (uaf_keycard_shop_data.csv)
+obtainable,uaf_ace_wing_nekonyan_mix,,UAF keycard shop (uaf_keycard_shop_data.csv)
+obtainable,uaf_ace_wing_forlorn_hb,,UAF keycard shop (uaf_keycard_shop_data.csv)
+obtainable,uaf_ace_wing_freesia_x,,UAF keycard shop (uaf_keycard_shop_data.csv)
+obtainable,rat_supernova_wing,,RAT: 5 from a defeated Rapid Response fleet (ExoCampaignListener)
+obtainable,dpl_end_swarm_I_wing,,Domain Phase Lab: from recovered Helheim ships
+obtainable,dpl_end_swarm_II_wing,,Domain Phase Lab: from recovered Helheim ships
+obtainable,dpl_end_main_wing,,Domain Phase Lab: from recovered Helheim ships
+obtainable,jdp_barbican_wing,,JaydeePiracy: from recovered Custodian and Tripathia ships
+obtainable,jdp_keep_wing,,JaydeePiracy: from recovered Custodian and Tripathia ships
+obtainable,jdp_stardancer_wing,,JaydeePiracy: from recovered Custodian and Tripathia ships
+obtainable,uw_boss_wasp_wing,,Underworld: from a recovered Cabal boss Astral
+obtainable,armaa_prodromos_wing,,"Arma Armatura battle armor (rare_bp, 4 OP)"
+obtainable,armaa_pa_mid_wing,,"Arma Armatura battle armor (rare_bp, 4 OP)"
+vent_flux,rat_exogrid,5;rat_exo_experimental,"RAT Exogrid: a vent adds 5 dissipation (ExogridHullmod takes 5 back for each vent), 10 with the experimental upgrade"
+never_add,kheinvertedomegafractalpilot,,Khe AI Core Fighter Uplink: deployment points +20% for about 10% wing value

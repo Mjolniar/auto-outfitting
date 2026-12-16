@@ -137,7 +137,7 @@ final class JAOAlterations {
         for (JAOFleetPlan.ShipPlan s : fleet.ships) {
             FleetMemberAPI m = s.member;
             if (m == null || m.isFighterWing()) continue;
-            if (!s.civilian && !m.isMothballed()) dp += m.getDeploymentPointsCost();
+            if (!s.support() && !m.isMothballed()) dp += m.getDeploymentPointsCost();
             ShipVariantAPI v = fleet.variantOf.apply(m);
             String has = on(v);
             boolean out = s.locked || s.keep || m.isMothballed() || v.hasTag(VOID);
@@ -145,7 +145,7 @@ final class JAOAlterations {
                     || v.getHullSpec().isBuiltInMod(has) || !JAORatAlter.canRemove(has, m, v, market);
             if (out) { otherBurn = Math.min(otherBurn, burnOf(m)); continue; }
             ships.add(m);
-            civilian.add(s.civilian);
+            civilian.add(s.support());
             now.add(has);
             bare.add(has == null ? v.clone() : with(v, null));
             if (has != null) pool.merge(has, 1, Integer::sum);

@@ -473,6 +473,8 @@ final class JAOModel {
 
     static final class Target {
         int size;
+        /** 0.5.139: median ordnance points and mount weight (small 1, medium 2, large 4) of its size (JAOOptimizer.armedHauler). */
+        float op, mounts;
         float armor, hull, cap, diss, shieldEff, weight = 1f;
         /** Range its main battery fights at, range hullmods included (stock loadouts: about 660/800/1000/1250). */
         float threat = 800f;
@@ -826,7 +828,7 @@ final class JAOModel {
                 for (Target t : targets) {
                     if (t == null) { sb.append(" T-"); continue; }
                     sb.append(" T").append(t.size).append(',').append(t.armor).append(',').append(t.hull).append(',').append(t.cap).append(',')
-                            .append(t.diss).append(',').append(t.shieldEff).append(',').append(t.weight).append(',').append(t.threat).append(',')
+                            .append(t.diss).append(',').append(t.shieldEff).append(',').append(t.weight).append(',').append(t.threat).append(',').append(t.op).append(',').append(t.mounts).append(',')
                             .append(t.speed).append(',').append(t.shield);
                 }
             }

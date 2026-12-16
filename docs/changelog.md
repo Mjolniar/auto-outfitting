@@ -1,5 +1,16 @@
 # Patch notes
 
+## 0.5.139 - 2026-12-16
+
+- Optimize fleet: Fixed the Cherry Vanguard getting no weapons. Civilian hulls armed and built like warships get a full fit with their modules and keep one cargo, fuel or crew hullmod.
+- Civilian ships: The same applies to the Neoyselif Romeo, Neptune, Carpal, Clymene and the THREAT Mule. Warships pick shared gear first.
+- Fighters: Special LPCs in cargo or storage are fitted: the UAF ace wings, the Domain Phase Lab, Jaydee Piracy and Underworld special wings, RAT's Supernova and Arma Armatura's battle armor.
+- Weapons: Fixed quest, research and salvage weapons counted as cheat-only. This covers Industrial Evolution research weapons, weapons traded by Ross in Domain Phase Lab, the Gungnir Relic Railgun, the Soliton Burst Emitter and more.
+- Weapons: Emergent Threats' warp torpedoes count their extra 200 energy damage per hit.
+- Ship systems: Fits count Damper Field, Temporal Shell, Entropy Amplifier, EMP Emitter and 21 more systems from mods.
+- Hullmods: Makeshift Shield Generator is considered for ships without a shield.
+- Hullmods: Fits count Exogrid, Auroran Engineering, Gaderoga, Quantum Damper, Adaptive Temporal Shell, Archon Tuning - Peakfire and Fighter Defense Extender.
+
 ## 0.5.138 - 2026-12-16
 
 - Specialists: Added support for officer specialists from Jaydee Proficiencies and Jaydee Piracy, the Dancer included. The mods are optional.

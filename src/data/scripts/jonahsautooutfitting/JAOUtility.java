@@ -81,12 +81,17 @@ final class JAOUtility {
             if (fleet == null) return o;
             for (FleetMemberAPI m : fleet.getFleetData().getMembersListCopy()) {
                 if (skip != null && m.getId().equals(skip.getId())) continue;
-                o.add(read(m.getStats()), civilian(m), m.isMothballed(), m.getRepairTracker().getCR() >= HRS_MIN_CR);
+                o.add(read(m.getStats()), followsBurn(m), m.isMothballed(), m.getRepairTracker().getCR() >= HRS_MIN_CR);
             }
         } catch (Throwable t) {
             Global.getLogger(JAOUtility.class).warn("Auto Outfitting: couldn't read the fleet's utility hullmods", t);
         }
         return o;
+    }
+
+    /** Civilian ships and armed haulers (0.5.139) don't set the burn the others are raised to. */
+    static boolean followsBurn(FleetMemberAPI m) {
+        return civilian(m) || (JAOSettings.civilianLogistics && JAOOptimizer.hauler(m.getHullSpec()));
     }
 
     static boolean civilian(FleetMemberAPI m) {

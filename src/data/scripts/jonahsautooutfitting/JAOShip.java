@@ -389,6 +389,7 @@ final class JAOShip implements JAOSearch.World {
         // 0.5.136: vents and capacitors take the stats' multipliers too
         s.ventScale = JAOModel.clamp(st.getFluxDissipation().getMult(), 0f, 20f);
         s.capScale = JAOModel.clamp(st.getFluxCapacity().getMult(), 0f, 20f);
+        s.ventScale *= ventRule(work, JAORatings.rulesOf("vent_flux"));
         // 0.5.136: damage taken by type on every layer (Solar Shielding: energy x0.9)
         float[] allType = {1f, 1f, 1f, 1f};
         allType[JAOModel.KIN] = st.getKineticDamageTakenMult().getModifiedValue();
@@ -1014,15 +1015,46 @@ final class JAOShip implements JAOSearch.World {
         return keys;
     }
 
+    /**
+     * 0.5.139: what a vent gives against the usual 10 flux a second, with the hullmods that change it by the vent count
+     * (jao_rules vent_flux: hullmod -> flux a vent[;hullmod that lifts it]). The scratch ship has no vents to show it.
+     */
+    static float ventRule(ShipVariantAPI v, List<String[]> rows) {
+        float out = 1f;
+        for (String[] r : rows) {
+            if (!v.hasHullMod(r[1])) continue;
+            String[] p = r[2].split(";");
+            if (p.length > 1 && v.hasHullMod(p[1].trim())) continue;
+            try { out *= Float.parseFloat(p[0].trim()) / 10f; } catch (NumberFormatException ignored) { }
+        }
+        return out;
+    }
+
+    /**
+     * 0.5.139: the row is for this hull size: "damper@FRIGATE|DESTROYER" counts on those sizes only, a plain id on all.
+     */
+    static boolean sizeRow(String rowId, String size) {
+        int at = rowId.indexOf('@');
+        return at < 0 || java.util.Arrays.asList(rowId.substring(at + 1).split("\\|")).contains(size);
+    }
+
+    static String rowSystem(String rowId) {
+        int at = rowId.indexOf('@');
+        return at < 0 ? rowId : rowId.substring(0, at);
+    }
+
     /** jao_systems.csv effects of the hull's systems on the model ship (0.5.44). */
     private void applySystems(JAOModel.Ship s, float sysUp) {
         List<String> keys = systemKeys();
         if (keys.isEmpty()) return;
-        // rows for the system's own id win; rows matched by its stats script only count for copies without their own rows
-        boolean byId = false;
-        for (String[] r : JAORatings.systems()) if (!r[0].startsWith("class:") && keys.contains(r[0])) { byId = true; break; }
+        // rows for a system's own id win; rows matched by its stats script only count for copies without their own rows
+        // (0.5.139: by system, so a defense system with rows doesn't hide the script rows of the ship system)
+        java.util.Set<String> own = new java.util.HashSet<>();
+        for (String[] r : JAORatings.systems()) { String id = rowSystem(r[0]); if (!id.startsWith("class:") && keys.contains(id)) own.add(id); }
+        for (int i = keys.size() - 1; i > 0; i--) if (keys.get(i).startsWith("class:") && own.contains(keys.get(i - 1))) keys.remove(i);
+        String size = hull.getHullSize().name();
         for (String[] r : JAORatings.systems()) {
-            if (!keys.contains(r[0]) || (byId && r[0].startsWith("class:"))) continue;
+            if (!keys.contains(rowSystem(r[0])) || !sizeRow(r[0], size)) continue;
             float mult, up;
             try { mult = Float.parseFloat(r[2]); up = Float.parseFloat(r[3]); } catch (NumberFormatException e) { continue; }
             JAOModel.applySystem(s, r[1], mult, up, sysUp);
@@ -1192,7 +1224,7 @@ final class JAOShip implements JAOSearch.World {
         if (MODELLED.contains(id) || JAORatings.hullmodDamage().containsKey(id)) return true;
         for (String[] r : JAORatings.rules()) {
             if ((r[0].equals("hull_regen") || r[0].equals("shield_taken") || r[0].equals("beams_hard") || r[0].equals("range_mult") || r[0].equals("weapon_range") || r[0].equals("range_band")
-                    || r[0].equals("combat") || r[0].equals("no_shield")) && r[1].equals(id)) return true;
+                    || r[0].equals("combat") || r[0].equals("no_shield") || r[0].equals("wing_mult")) && r[1].equals(id)) return true;
         }
         return false;
     }
@@ -1200,7 +1232,9 @@ final class JAOShip implements JAOSearch.World {
     static final java.util.Set<String> MODELLED = new java.util.HashSet<>(java.util.Arrays.asList(
             "ballistic_rangefinder", "high_scatter_amp", "missile_autoloader", "phase_anchor", "adaptiveshields", "adaptive_coils", "valk_bryncore", "valk_microbryncore", "valk_valhallacore",
             // 0.5.98
-            "dpl_energy_rangefinder"));
+            "dpl_energy_rangefinder",
+            // 0.5.139: Makeshift Shield Generator (ship() gives the shield since 0.5.59; it was never a candidate)
+            "frontshield"));
 
     /** Hull-only hullmods (roles HULL or CR in jao_hullmods.csv, or the vanilla padding mods) and Flux Distributor/Coil. */
     @Override

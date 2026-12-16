@@ -202,7 +202,7 @@ final class JAODmods {
             for (JAOFleetPlan.ShipPlan s : ships) if (s.plan != null && picked(picks, s.member.getId(), s.plan)) { only = true; break; }
             for (JAOFleetPlan.ShipPlan s : ships) {
                 if (s.plan == null || s.locked || s.keep || (skip != null && skip.test(s))) continue;
-                if (only ? !picks.contains(s.member.getId()) : !JAOFleetOptions.repairType(s.member.getHullSpec().getHullSize(), s.civilian)) continue;
+                if (only ? !picks.contains(s.member.getId()) : !JAOFleetOptions.repairType(s.member.getHullSpec().getHullSize(), s.support())) continue;
                 List<String> d = JAOOptimizer.removableDmods(s.plan);
                 if (d.isEmpty()) continue;
                 cand.add(s);

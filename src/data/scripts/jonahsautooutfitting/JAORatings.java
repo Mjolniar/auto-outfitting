@@ -57,6 +57,7 @@ public class JAORatings {
         byKind = null;
         tiers = null;
         refs = null;
+        JAOOptimizer.resetHaulers();
     }
 
     // ------------------------------------------------------------------ weapons
@@ -493,7 +494,7 @@ public class JAORatings {
             boolean shield = h.getShieldType() == ShieldType.FRONT || h.getShieldType() == ShieldType.OMNI;
             float eff = shield && h.getShieldSpec() != null ? h.getShieldSpec().getFluxPerDamageAbsorbed() : 0f;
             float speed = h.getEngineSpec() == null ? 0f : h.getEngineSpec().getMaxSpeed();
-            rows.get(size).add(new float[]{h.getArmorRating(), h.getHitpoints(), h.getFluxCapacity(), h.getFluxDissipation(), eff, shield ? 1f : 0f, speed});
+            rows.get(size).add(new float[]{h.getArmorRating(), h.getHitpoints(), h.getFluxCapacity(), h.getFluxDissipation(), eff, shield ? 1f : 0f, speed, op, JAOOptimizer.mountWeight(h)});
         }
         float[] threats = threats();
         refs = new JAOModel.Target[4][2];
@@ -518,11 +519,15 @@ public class JAORatings {
                 t.weight = k == 0 ? share : 1f - share;
                 t.threat = threats[s];
                 t.speed = median(all, 6, JAORole.DEFAULT_SPEED[s]);
+                t.op = median(all, 7, DEFAULT_OP[s]);
+                t.mounts = median(all, 8, DEFAULT_MOUNTS[s]);
                 refs[s][k] = t;
             }
         }
         return refs;
     }
+
+    private static final float[] DEFAULT_OP = {50f, 95f, 150f, 300f}, DEFAULT_MOUNTS = {4f, 9f, 15f, 30f};
 
     /** A base hull (its own base): skins and d-hulls name another hull as their base. */
     static boolean baseHull(String hullId, String baseHullId) {

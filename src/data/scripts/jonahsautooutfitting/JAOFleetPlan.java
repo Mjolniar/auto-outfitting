@@ -59,6 +59,10 @@ final class JAOFleetPlan {
         final List<String> notes = new ArrayList<>();
         /** A civilian hull: the logistics fit (campaign hullmods, no weapons, fleet-wide s-mods on keepers), planned once, outside the fleet's balance. */
         boolean civilian;
+        /** 0.5.139: an armed civilian hull (JAOOptimizer.hauler): a full fit, after the warships. */
+        boolean hauler;
+        /** Not a warship: officers, alterations, augments and combat upgrades go to warships first (0.5.139). */
+        boolean support() { return civilian || hauler; }
         /** Locked on the refit screen (JAOLocks, 0.5.21): its plan is the ship as it is, what it carries stays on it, and it still counts toward the balance. */
         boolean locked;
         /** Kept as it is like a locked ship, not by the player's lock (0.5.60: the refit screen's ship still on its stock variant). */
@@ -209,6 +213,7 @@ final class JAOFleetPlan {
         for (FleetMemberAPI m : order) {
             ShipPlan s = new ShipPlan(m);
             s.civilian = JAOSettings.civilianLogistics && JAOOptimizer.civilian(m.getHullSpec());
+            s.hauler = JAOSettings.civilianLogistics && !s.civilian && JAOOptimizer.hauler(m.getHullSpec());
             s.locked = JAOLocks.locked(m);
             if (s.locked) locked++;
             // 0.5.97: hulls the game's fleet autofit leaves alone stay as they are
@@ -217,7 +222,7 @@ final class JAOFleetPlan {
         }
         // warships first, then civilians (0.5.34): the story points one Optimize fleet may spend go to warships before
         // civilians' fleet-wide s-mods (a civilian capital used up the per-run cap before any warship was planned)
-        ships.sort(Comparator.comparingInt((ShipPlan s) -> s.civilian ? 1 : 0));
+        ships.sort(Comparator.comparingInt((ShipPlan s) -> s.civilian ? 2 : s.hauler && !(s.member.isFlagship() && JAOSettings.flagshipBalanced) ? 1 : 0));
         done = ships.isEmpty();
     }
 
@@ -243,7 +248,7 @@ final class JAOFleetPlan {
                 if (m.getId().equals(self.member.getId())) continue;
                 ShipPlan t = byId.get(m.getId());
                 float[] u = t != null && t.civilian && t.plan != null ? planUtility(t) : JAOUtility.read(m.getStats());
-                o.add(u, JAOUtility.civilian(m), m.isMothballed(), m.getRepairTracker().getCR() >= JAOUtility.HRS_MIN_CR);
+                o.add(u, JAOUtility.followsBurn(m), m.isMothballed(), m.getRepairTracker().getCR() >= JAOUtility.HRS_MIN_CR);
             }
         } catch (Throwable t) {
             Global.getLogger(JAOFleetPlan.class).warn("Auto Outfitting: couldn't read the fleet's utility hullmods for " + self.name, t);
@@ -424,6 +429,7 @@ final class JAOFleetPlan {
                 d.maxPrice = creditsLeft;
                 o = new JAOOptimizer(plugin, v, d, JAOSettings.style, false, true);
                 o.fullPlan = old == null;
+                if (s.hauler) o.utilityOthers = utilityOthers(s);
                 o.planSmods = old == null && smods;
                 o.storyPoints = storyPoints;
                 o.fleetMix = others;

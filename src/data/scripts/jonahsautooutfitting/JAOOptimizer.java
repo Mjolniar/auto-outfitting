@@ -170,6 +170,7 @@ class JAOOptimizer {
                 Global.getLogger(JAOOptimizer.class).warn("Auto Outfitting: s-mod change planning failed for " + shipName(), t);
             }
         }
+        if (!module && (!planning || fullPlan) && JAOSettings.civilianLogistics && JAOSettings.logistics && hauler(hull)) holdHullmods(hull);
         Set<String> keepMods = new LinkedHashSet<>(current.getNonBuiltInHullmods());
         // 0.5.90: a station's modules get hullmods (their OP is effectively unlimited); a ship's modules don't
         List<String> modCands = (module && !stationFit()) || (planning && !fullPlan) ? new ArrayList<>() : hullmodCandidates(keepMods);
@@ -1448,7 +1449,7 @@ long s0 = System.nanoTime();
                 for (int i = 0; i < fighters.size(); i++) {
                     AvailableFighter f = fighters.get(i);
                     if (f.getWingSpec() == null || f.getQuantity() <= 0) continue;
-                    if (JAOCompat.boundWing(f.getWingSpec()) || !JAOCompat.wingAllowed(allow, f.getId())) continue;
+                    if (!JAOCompat.cargoWing(f.getWingSpec()) || !JAOCompat.wingAllowed(allow, f.getId())) continue;
                     if (dronesOnly && !JAOCompat.uncrewed(f.getWingSpec())) continue;
                     if (!JAOSettings.cheatItems && JAOCompat.cheatOnly(f.getWingSpec())) continue;
                     JAOSearch.Cand c = new JAOSearch.Cand(JAORatings.wing(f.getWingSpec()), f, "f" + i, f.getPrice());
@@ -1650,6 +1651,58 @@ long s0 = System.nanoTime();
         // 0.5.66: jao_rules warship rows: hulls with a civilian hint that do a combat job (Navarchy of Tania's Wader: its
         // ground support grows with its wing and hullmods, so the logistics fit would take its job away)
         if (JAORatings.ruleMatches("warship", hull.getHullId()) || JAORatings.ruleMatches("warship", hull.getBaseHullId())) return false;
+        return civilianHull(hull) && !armedHauler(hull);
+    }
+
+    /**
+     * 0.5.139 (user 12/16: the Cherry Vanguard got no weapons): a civilian hull armed and built like a warship. It gets a
+     * full fit with its modules and keeps its hold hullmod (holdHullmods). Officers, alterations, augments and the order
+     * of the plan treat it as a civilian ship (ShipPlan.support).
+     */
+    static boolean hauler(ShipHullSpecAPI hull) {
+        if (hull == null || JAORatings.ruleMatches("warship", hull.getHullId()) || JAORatings.ruleMatches("warship", hull.getBaseHullId())) return false;
+        return civilianHull(hull) && armedHauler(hull);
+    }
+
+    private static final Map<String, Boolean> haulers = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void resetHaulers() { haulers.clear(); }
+
+    private static boolean armedHauler(ShipHullSpecAPI h) {
+        Boolean known = haulers.get(h.getHullId());
+        if (known != null) return known;
+        boolean armed = false;
+        try {
+            int size = JAORatings.sizeIndex(h.getHullSize());
+            if (size >= 0) {
+                int modules = 0;
+                for (WeaponSlotAPI s : h.getAllWeaponSlotsCopy()) if (s.isStationModule()) modules++;
+                armed = armedHauler(JAORatings.refs()[size][0], h.getOrdnancePoints(null), mountWeight(h), modules, h.getHitpoints(), h.getArmorRating());
+            }
+        } catch (Throwable t) {
+            Global.getLogger(JAOOptimizer.class).warn("Auto Outfitting: couldn't compare " + h.getHullId() + " with combat hulls", t);
+        }
+        haulers.put(h.getHullId(), armed);
+        return armed;
+    }
+
+    /**
+     * Tough (hull from 0.8 of its size's median, or armor from the median) and armed (OP from 0.8 of the median with half
+     * the median mounts, or two modules and half the median OP). t: the medians of the loaded combat hulls of its size.
+     */
+    static boolean armedHauler(JAOModel.Target t, float op, float mounts, int modules, float hull, float armor) {
+        if (hull < 0.8f * t.hull && armor < t.armor) return false;
+        return (op >= 0.8f * t.op && mounts >= 0.5f * t.mounts) || (modules >= 2 && op >= 0.5f * t.op);
+    }
+
+    /** Mounts the player can fill: small 1, medium 2, large 4. */
+    static float mountWeight(ShipHullSpecAPI h) {
+        float n = 0f;
+        for (WeaponSlotAPI s : h.getAllWeaponSlotsCopy()) if (mountable(s)) n += s.getSlotSize().ordinal() == 0 ? 1f : s.getSlotSize().ordinal() == 1 ? 2f : 4f;
+        return n;
+    }
+
+    private static boolean civilianHull(ShipHullSpecAPI hull) {
         if (hull.isCivilianNonCarrier()) return true;
         String d = hull.getDesignation() == null ? "" : hull.getDesignation().toLowerCase(java.util.Locale.ROOT);
         // armed conversions (Prometheus Mk II "Modified Tanker", Colossus Mk II/III, "Combat Freighter") are warships
@@ -1878,6 +1931,46 @@ long s0 = System.nanoTime();
         if (JAOUtility.useful(base, with, others, JAOUtility.surveyTarget(), JAOUtility.treasureTarget())) return true;
         enough.add(id + " (" + JAOUtility.what(base, with) + ")");
         return false;
+    }
+
+    /**
+     * 0.5.139: an armed hauler's hold hullmod (cargo, fuel or berths, the first of logisticsOrder), and one burn hullmod
+     * while it's slower than the slowest warship. They go on before the search, which spends the rest of the OP.
+     */
+    private void holdHullmods(ShipHullSpecAPI hull) {
+        try {
+            Set<String> available = new java.util.HashSet<>(delegate.getAvailableHullmods());
+            JAOUtility.Others others = utilityOthers != null ? utilityOthers : JAOUtility.ofFleet(delegate.getFleetMember());
+            int hullOp = hull.getOrdnancePoints(plugin.stats());
+            JAOShip world = new JAOShip(current, delegate, plugin.stats(), 0, 0, 0);
+            List<String> order = logisticsOrder(hull), added = new ArrayList<>(), skipped = new ArrayList<>(), enough = new ArrayList<>();
+            List<String> tries = new ArrayList<>();
+            tries.add(order.get(0));
+            for (String id : new String[]{"augmentedengines", "adf_AttunedEngines", "stardust_EnhancedEngines", "IndEvo_augfield"}) tries.add(id);
+            for (int i = 0; i < tries.size() && added.size() < (i == 0 ? 1 : 2); i++) {
+                String id = tries.get(i);
+                Set<String> mods = new LinkedHashSet<>(current.getNonBuiltInHullmods());
+                if (!available.contains(id) || mods.contains(id) || hull.getBuiltInMods().contains(id) || current.getPermaMods().contains(id)
+                        || JAOCompat.neverAdd(id) || JAOCompat.removedByHull(id, hull)) continue;
+                HullModSpecAPI spec = Global.getSettings().getHullModSpec(id);
+                if (spec == null || spec.isHidden() || current.computeOPCost(plugin.stats()) + spec.getCostFor(hull.getHullSize()) > hullOp) continue;
+                if (!logisticsAllowed(world, id, mods, skipped)) continue;
+                if (i > 0) {
+                    Set<String> with = new LinkedHashSet<>(mods);
+                    with.add(id);
+                    float[] u0 = world.utility(mods, new LinkedHashSet<>()), u1 = world.utility(with, new LinkedHashSet<>());
+                    if (u1[JAOUtility.BURN] <= u0[JAOUtility.BURN] || u0[JAOUtility.BURN] >= others.burnFloor) continue;
+                }
+                current.addMod(id);
+                added.add(id);
+                if (i > 0) break;
+            }
+            Global.getLogger(JAOOptimizer.class).info("Auto Outfitting: " + shipName() + " is an armed hauler: full fit, hold hullmods " + added
+                    + (skipped.isEmpty() ? "" : ", skipped " + skipped));
+        } catch (Throwable t) {
+            if (t instanceof JAOCoop.Cancelled) throw (JAOCoop.Cancelled) t;
+            Global.getLogger(JAOOptimizer.class).warn("Auto Outfitting: couldn't pick hold hullmods for " + shipName(), t);
+        }
     }
 
     /** Applicability like any hullmod; with drawbacks off, also no higher supply, recovery, deployment or fuel cost. */

@@ -37,7 +37,7 @@ final class JAOFleetContext {
         for (FleetMemberAPI m : fleet.getFleetData().getMembersListCopy()) {
             if (m.isFighterWing() || m.getVariant() == null) continue;
             if (except != null && m.getId().equals(except.getId())) continue;
-            if (m.getHullSpec() != null && JAOOptimizer.civilian(m.getHullSpec())) continue;
+            if (JAOSettings.civilianLogistics && m.getHullSpec() != null && JAOOptimizer.civilian(m.getHullSpec())) continue;
             Ship s = new Ship();
             s.member = m;
             ShipVariantAPI v = m.getVariant();

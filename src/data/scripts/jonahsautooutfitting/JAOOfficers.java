@@ -57,7 +57,7 @@ final class JAOOfficers {
         CampaignFleetAPI pf = Global.getSector().getPlayerFleet();
         Map<PersonAPI, FleetMemberAPI> commands = new IdentityHashMap<>();
         for (FleetMemberAPI m : pf.getFleetData().getMembersListCopy()) if (m.getCaptain() != null) commands.put(m.getCaptain(), m);
-        for (JAOFleetPlan.ShipPlan s : fleet.ships) if (!s.civilian && takesOfficer(s.member, s.locked)) ships.add(s.member);
+        for (JAOFleetPlan.ShipPlan s : fleet.ships) if (!s.support() && takesOfficer(s.member, s.locked)) ships.add(s.member);
         for (OfficerDataAPI od : pf.getFleetData().getOfficersCopy()) {
             PersonAPI p = od.getPerson();
             FleetMemberAPI at = commands.get(p);

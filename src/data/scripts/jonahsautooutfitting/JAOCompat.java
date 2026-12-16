@@ -65,6 +65,19 @@ final class JAOCompat {
         return spec != null && spec.hasTag("no_drop") && spec.hasTag("no_sell");
     }
 
+    /**
+     * 0.5.139: an LPC in cargo or storage a fit may place. Bound ones only with a jao_rules obtainable row (UAF's ace
+     * wings, Domain Phase Lab's gifts, RAT's Supernova) and an OP cost: the rest are drones their hulls or mods place and
+     * delete. Once in a bay they stay there like every bound wing.
+     */
+    static boolean cargoWing(FighterWingSpecAPI spec) {
+        if (!boundWing(spec)) return true;
+        try { return obtainable(spec.getId()) && spec.getOpCost(null) > 0f; } catch (Throwable t) { return false; }
+    }
+
+    /** 0.5.139: jao_rules obtainable: weapons and LPCs a quest, shop or research project gives that no list in the game shows. */
+    static boolean obtainable(String id) { return JAORatings.ruleMatches("obtainable", id); }
+
     static boolean boundWing(String wingId) {
         return wingId != null && !wingId.isEmpty() && boundWing(JAOFleetPlan.wingSpec(wingId));
     }
@@ -197,15 +210,21 @@ final class JAOCompat {
      * The player faction's own known list doesn't count: console allblueprints puts everything in it.
      */
     static boolean cheatOnly(com.fs.starfarer.api.loading.WeaponSpecAPI s) {
-        if (s == null || endgameOrBlueprint(s.getTags())) return false;
+        if (s == null || endgameOrBlueprint(s.getTags()) || obtainable(s.getWeaponId())) return false;
         legal();
         return !legalWeapons.contains(s.getWeaponId());
     }
 
     static boolean cheatOnly(FighterWingSpecAPI s) {
-        if (s == null || endgameOrBlueprint(s.getTags())) return false;
+        if (s == null || endgameOrBlueprint(s.getTags()) || obtainable(s.getId())) return false;
         legal();
         return !legalWings.contains(s.getId());
+    }
+
+    /** 0.5.139: salvage and loot can roll it (DropGroupRow weighs specs by rarity; the drop groups leave these tags out). */
+    static boolean drops(float rarity, java.util.Collection<String> tags) {
+        if (rarity <= 0f) return false;
+        return tags == null || !(tags.contains("no_drop") || tags.contains("no_drop_salvage") || tags.contains("restricted"));
     }
 
     private static boolean endgameOrBlueprint(java.util.Collection<String> tags) {
@@ -228,6 +247,12 @@ final class JAOCompat {
         } catch (Throwable t) {
             Global.getLogger(JAOCompat.class).warn("Auto Outfitting: couldn't read the factions' known weapons", t);
         }
+        try {
+            for (com.fs.starfarer.api.loading.WeaponSpecAPI w : Global.getSettings().getAllWeaponSpecs()) if (!w.getAIHints().contains(com.fs.starfarer.api.combat.WeaponAPI.AIHints.SYSTEM) && drops(w.getRarity(), w.getTags())) legalWeapons.add(w.getWeaponId());
+            for (FighterWingSpecAPI f : Global.getSettings().getAllFighterWingSpecs()) if (drops(f.getRarity(), f.getTags())) legalWings.add(f.getId());
+        } catch (Throwable t) {
+            Global.getLogger(JAOCompat.class).warn("Auto Outfitting: couldn't read which weapons and wings drop", t);
+        }
         int variants = 0;
         for (String id : Global.getSettings().getAllVariantIds()) {
             try {
@@ -240,7 +265,7 @@ final class JAOCompat {
             } catch (Throwable ignored) { }
         }
         Global.getLogger(JAOCompat.class).info("Auto Outfitting: " + legalWeapons.size() + " weapons and " + legalWings.size()
-                + " wings obtainable in a normal game (NPC factions and " + variants + " ship variants)");
+                + " wings obtainable in a normal game (NPC factions, salvage and " + variants + " ship variants)");
     }
 
     static void reset() { legalWeapons = null; legalWings = null; }

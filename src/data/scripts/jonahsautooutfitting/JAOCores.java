@@ -121,13 +121,13 @@ final class JAOCores {
             if (m.isMothballed()) continue;
             if (s == null || locked || m.isFlagship() || !(empty || core) || (!skill && !noPenalty(m))) { fixed.add(m); continue; }
             ships.add(m);
-            civilian.add(s.civilian);
+            civilian.add(s.support());
         }
         movable = ships.size();
         for (FleetMemberAPI m : fixed) {
             ships.add(m);
             JAOFleetPlan.ShipPlan s = planned.get(m.getId());
-            civilian.add(s == null || s.civilian);
+            civilian.add(s == null || s.support());
         }
         if (movable > 0) read(mounted);
         pointsNow = Math.round(BaseSkillEffectDescription.getAutomatedPoints(pf.getFleetData(), Global.getSector().getPlayerStats()));

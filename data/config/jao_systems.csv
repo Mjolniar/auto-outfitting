@@ -280,3 +280,52 @@ diableavionics_citadel,RANGE_PCT_BE,50,0.4,"Diable Avionics Citadel (Virtuous De
 diableavionics_citadel,FLUXSHOT_BE,0.25,0.4,"Citadel: ballistic and energy flux cost x0.25 (line 35-36)"
 diableavionics_citadel,DISS,0.5,0.4,"Citadel: dissipation x0.5 (line 41)"
 diableavionics_citadel,TAKEN_SHIELD,0.25,0.4,"Citadel: shield damage taken x0.25 (line 27); speed x0.25"
+# 0.5.139: ship systems without rows (plans/2026-12-16-ao-leftovers/out/systems.md). An id with @SIZE|SIZE counts on those hull sizes only
+damper@FRIGATE|DESTROYER,TAKEN_ARMOR,0.33,0.23,"Damper Field (Vanguard defense, Centurion, Mora and 20 mod hulls): DamperFieldStats armor, hull and EMP damage taken x(1 - (1 - mag) x level), mag 0.33 frigate and destroyer, 0.5 cruiser and capital (lines 17-21, 36-38); 2 charges, +0.05 a second, 0.25/3/0.25: 6.5 uses x 3.25 s / 90 = 0.235; damage share kept at the time share (judgment: the damper AI fires as hits arrive). Cruisers and capitals get 0.5"
+damper@CRUISER|CAPITAL_SHIP,TAKEN_ARMOR,0.5,0.23,cruisers and capitals: mag 0.5
+damper@FRIGATE|DESTROYER,TAKEN_HULL,0.33,0.23,Damper Field: as above for hull
+damper@CRUISER|CAPITAL_SHIP,TAKEN_HULL,0.5,0.23,cruisers and capitals: mag 0.5
+damper,NOFIRE,1.0,0.2,Damper Field: noFiring TRUE in ship_systems.csv; 0.235 x AI 0.85
+class:com.fs.starfarer.api.impl.combat.DamperFieldStats@FRIGATE|DESTROYER,TAKEN_ARMOR,0.33,0.23,Copies of Damper Field (ttdamper on 8 THREAT hulls)
+class:com.fs.starfarer.api.impl.combat.DamperFieldStats@CRUISER|CAPITAL_SHIP,TAKEN_ARMOR,0.5,0.23,cruisers and capitals: mag 0.5
+class:com.fs.starfarer.api.impl.combat.DamperFieldStats@FRIGATE|DESTROYER,TAKEN_HULL,0.33,0.23,Copies of Damper Field
+class:com.fs.starfarer.api.impl.combat.DamperFieldStats@CRUISER|CAPITAL_SHIP,TAKEN_HULL,0.5,0.23,cruisers and capitals: mag 0.5
+class:com.fs.starfarer.api.impl.combat.DamperFieldStats,NOFIRE,1.0,0.2,Copies of Damper Field
+damper_omega,TAKEN_ARMOR,0.5,0.23,"Damper Field Omega (Facet, khe_facet): DamperFieldOmegaStats INCOMING_DAMAGE_MULT 0.5 on armor, hull and EMP (line 13, 46-48); Damper Field timing; weapons can fire"
+damper_omega,TAKEN_HULL,0.5,0.23,Damper Field Omega: as above for hull
+damper_omega,FLUXSHOT_BEM,0.5,0.2,Damper Field Omega: FLUX_USE_MULT 0.5 on ballistic energy and missile flux cost (line 14 42-44); 0.235 x AI 0.85
+temporalshell,TIME,3.0,0.39,"Temporal Shell (Scarab, Tesseract and 15 mod hulls): TemporalShellStats ship time 1 + 2 x level squared (lines 10, 45-52); 4/10/2, cooldown 10: same timing and formula as the jdp_temporalshell row"
+class:com.fs.starfarer.api.impl.combat.TemporalShellStats,TIME,3.0,0.39,"Copies of Temporal Shell: roider_temporalshell, roider_slaveTemporalShell, swp_timeaccelerator (0.5/3/0.5, cooldown 1, 3 charges +0.1 a second: 12 uses x 3.33 s / 90 x 0.85 = 0.38)"
+diableavionics_temporalshell,TIME,3.0,0.25,"Diable Temporal Shell (Pandemonium MK1, Virtuous Brawler): vanilla TemporalShellStats; 0.5/3/0.5, cooldown 1.5, 2 charges +0.066 a second: 7.9 uses x 3.33 s / 90 = 0.29 x 0.85"
+entropyamplifier,DMG_BEM,1.5,0.35,"Entropy Amplifier (Afflictor and 14 mod hulls): EntropyAmplifierStats DAM_MULT 1.5 on the target's hull, armor, shield and EMP damage taken (line 23, 95-98); 0.5/10/1, cooldown 10: 10.75 of 21.5 s = 0.5 x 0.85 = 0.42; 0.35 used because only fire on the marked target gains (judgment)"
+ix_reactor_overcharge,DMG_BEM,1.5,0.36,"Reactor Overcharge IX (Firebird IX/TW, Tigershark IX, Conflux TW): ReactorOvercharge (IX) DAMAGE_BONUS 50 percent to every target size, fighters and missiles (line 21, 43-45); 0.25/8/0.25, cooldown 11: 8.25 of 19.5 s = 0.42 x 0.85; max speed +80 not valued"
+vice_reactor_overcharge,DMG_BEM,1.75,0.3,"Reactor Overcharge ET (Tigershark EX): ReactorOvercharge (vice) DAMAGE_BONUS 75 (line 17, 35-40); 0.25/6/0.25, cooldown 11: 6.25 of 17.5 s = 0.36 x 0.85"
+tahlan_temporalcoordinator,TIME,1.5,0.29,"Temporal Coordinator (Timeless, Nameless): TemporalCoordinatorStats TIME_MULT 1.5 on the ship and its fighters (line 18, 33, 50); 0.5/6/0.5, cooldown 12: 6.5 of 19 s = 0.34 x 0.85; DAMAGE_MULT is declared and unused"
+tahlan_heltempshell,TIME,2.0,0.41,"Hel Temporal Shell (Centurion (Daemon)): HelTempShellStats ship time 1 + level squared (lines 11, 44-51); 3/15/2, cooldown 15: 15 + 5 x 0.33 = 16.7 of 35 s = 0.48 x 0.85"
+tahlan_realityshell,TIME,2.0,0.19,"Reality Shell (Nirvana): RealityShell ship time 1 + level (lines 31, 77-78); 5/5/1, cooldown 25: 2.5 + 5 + 0.5 = 8 of 36 s = 0.22 x 0.85"
+tahlan_temporaldrift,TIME,6.8,0.067,"Temporal Drift (Izanami): TemporalDriftStats ship time 1 + 19 x level when not venting (decompiled line 98-99); 0.2/0.5/4, cooldown 8: 4.7 ship seconds pass in 0.69 s (out ramp integral 4 x ln 20 / 19), so x6.8 over 0.69 of 8.69 s = 0.079 x 0.85. Energy damage and flux and ballistic rate of fire x(1 - 0.5 level) in the window are not valued (judgment, small)"
+tahlan_temporaldrift,TAKEN_SHIELD,0.1,0.067,Temporal Drift: shield damage taken x(1 - level) (line 110-111); about x0.1 averaged over the window in enemy time (judgment)
+tahlan_temporaldrift,TAKEN_ARMOR,0.1,0.067,Temporal Drift: armor damage taken x(1 - level) (line 112); hull damage taken is not changed
+armaa_tshell,TIME,4.0,0.14,"armaa Temporal Shell (Leynos, Garegga, Corsair Isen): armaa_tshellStats ship time 1 + 3 x level squared (lines 12, 49-55); active 1.2, out 2, cooldown 8: 1.2 + 2 x 0.33 = 1.9 of 11.2 s = 0.17 x 0.85"
+armaa_tshell,FLUXSHOT_BAL,0.5,0.24,armaa Temporal Shell: ballistic flux cost x0.5 while the system runs (FLUX_REDUCTION 50; line 14 56); 3.2 of 11.2 s x 0.85
+swp_chronoboost,TIME,3.0,0.43,"Chrono Boost (Nightwalker): SWP_ChronoBoostStats ship time 1 + 2 x level (lines 17, 98, 128); 1/10/1, cooldown 10: 11 of 22 s = 0.5 x 0.85; CR loss x3 and peak CR loss while active not valued"
+SKR_temporalshell,TIME,4.5,0.31,"SEEKER Temporal Shell (Onyx): SKR_temporalshellStats ship time 1 + (3 + 3 x flux level - 1) x level squared (lines 11, 45-54), x4.5 at half flux; 1/8/1, 2 charges +0.02 a second: 3.8 uses x 8.67 s / 90 = 0.37 x 0.85"
+jdp_radiators,TIME,3.0,0.43,"Radiators (Marlin): jdp_Radiators ship time 1 + 2 x level (lines 17, 61); 5/10/5, cooldown 10: 10 + 5 = 15 of 30 s = 0.5 x 0.85"
+dpl_eternal_instant,NOFIRE,1.0,0.32,"Eternal Instant (Silence): noFiring TRUE; 1/6/2, cooldown 15: 9 of 24 s = 0.375 x 0.85"
+dpl_eternal_instant,DISS,5.0,0.25,"Eternal Instant: dpl_EternalInstantStats ship time 1 + 10 x level squared (lines 11, 45-52) with weapons off, so only dissipation gains; 6 + 3 x 0.33 = 7 of 24 s = 0.29 x 0.85; counted as x5: a ship dissipates at most the flux it has (judgment)"
+zea_edf_fortress_flux_converter,TAKEN_SHIELD,0.1,0.25,"Fortress Flux Converter (Ryujin): FortressFluxConverterStats shield damage taken x(1 - 0.9 x level), upkeep 0 (lines 9, 13-15); 0.25/2.5/0.25, 2 charges +0.1 a second: 11 uses x 2.75 s / 90 = 0.34 x 0.75 (judgment as a damper)"
+zea_edf_fortress_flux_converter,NOFIRE,1.0,0.25,Fortress Flux Converter: noFiring TRUE; same uptime
+uaf_syncoreFocus,RANGE_PCT_ENE,10,0.37,"Syncore Focus (Maisya): uaf_syncoreFocus energy range x1.1, energy damage x1.05, energy rate of fire x1.05 (decompiled line 15-17, fields 1.1/1.05/1.05); 0/15/5, cooldown 20: 17.5 of 40 s = 0.44 x 0.85"
+uaf_syncoreFocus,DMG_ENE,1.05,0.37,Syncore Focus: energy damage x1.05
+uaf_syncoreFocus,ROF_ENE,1.05,0.37,Syncore Focus: energy rate of fire x1.05
+ii_commandcenter,WING_DMG,1.33,0.4,"Command Center (Ardea, Matriarch): II_CommandCenterStats cycles REFIT, SPEED, ATTACK modes; ATTACK gives own fighters damage +33% (ATTACK_DAMAGE_INCREASE, line 55, 441-443); elite package adds +25% fighter rate of fire, not valued. Mode share 0.4 is a judgment"
+ii_commandcenter,WING_REFIT,0.75,0.4,"Command Center REFIT mode: fighter refit time x0.75 and replacement rate loss x0.75 (line 50-52, 312-314); mode share 0.4 judgment"
+valk_boostrefit,WING_REFIT,0.66,0.43,"Boost Refit (Yoshura VI): valk_BoostRefit BOOST_REFIT_FACTOR 0.66 on fighter refit time (javap); 0.5/15/0.5, cooldown 15: 15.5 of 31 s = 0.5 x 0.85"
+A_S-F_temporalBurn,NOFIRE,1.0,0.25,"Temporal Burn (Ilgryps): toggle burn with noFiring TRUE; 1.5/4/1, cooldown 8; the burn AI uses it for movement (judgment 0.25 of the fight)"
+A_S-F_temporalBurn,TAKEN_ARMOR,0.75,0.25,"Temporal Burn: hull, armor and EMP damage taken x(1 - 0.25 x level) (ASF_temporalBurnStats DAMAGE_REDUCTION 0.25, line 18 and end of apply)"
+A_S-F_temporalBurn,TAKEN_HULL,0.75,0.25,Temporal Burn: as above for hull
+A_S-F_temporalBurn,DISS,2.0,0.25,"Temporal Burn: ship time 1 + level (TIME_MULT 1, line 11 29-30) while weapons are off, so only dissipation gains; the rate of fire x10 (ROF_BONUS) only reloads weapons, and is removed in the OUT state"
+emp,PD_NEED,0.85,1.0,"EMP Emitter (Omen, Shade and 17 mod hulls): arcs at missiles, fighters and weapons within range; judgment as flarelauncher_active"
+emp,NOFIRE,1.0,0.15,EMP Emitter: noFiring TRUE for 0.5/4/0.5 with cooldown 3; used when missiles or fighters close in (judgment 0.15)
+CFT_empburst,PD_NEED,0.9,1.0,"CFT EMP Burst (Bawley, Bolster, Clipper, Collier, Danube, Knarr): EMP type system, 0.5/2/0.5, cooldown 3 (judgment)"
+CFT_empburst,NOFIRE,1.0,0.08,CFT EMP Burst: noFiring TRUE for 3 s a use (judgment 0.08)
