@@ -378,7 +378,7 @@ final class JAOUpgrades {
             FleetMemberAPI m = s.member;
             // a ship kept as it is (the refit screen's ship on its stock loadout, a no_autofit hull) still takes levels:
             // they don't touch its loadout. A locked ship is left out of everything.
-            if (s.locked || m == null || m.isFighterWing() || m.isMothballed()) continue;
+            if (s.locked || s.hired || m == null || m.isFighterWing() || m.isMothballed()) continue;
             if (!typeOn(m.getHullSpec().getHullSize(), s.civilian)) continue;
             if (order == FLAGSHIP_ONLY && !m.isFlagship()) continue;
             if (pickFor(s).length == 0 && s.civilian && !fill) continue;

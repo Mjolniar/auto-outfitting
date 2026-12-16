@@ -214,7 +214,7 @@ final class JAOSearch {
         List<JAOModel.Fit> f = fits();
         int[] fill = JAOModel.fluxFill(sh, f, left), best = JAOModel.bestSplit(sh, f, params, left);
         evaluations += 2;
-        splitRatio = best[0] == fill[0] && best[1] == fill[1] ? Float.NaN : (sh.cap + 200f * best[1]) / Math.max(1f, sh.diss + 10f * best[0]);
+        splitRatio = best[0] == fill[0] && best[1] == fill[1] ? Float.NaN : (sh.cap + 200f * sh.capScale * best[1]) / Math.max(1f, sh.diss + 10f * sh.ventScale * best[0]);
     }
 
     /** The objective: build score with the left-over OP in vents/caps, minus nothing; -1 when over the OP limit. */

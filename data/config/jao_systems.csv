@@ -135,7 +135,7 @@ na_flickerfield,TAKEN_HULL,0.14,0.18,Flickerfield: as above.
 na_fluxtransfer,VENT_FLAT,-890,0.1,"Flux Stabilizer (Occator): NA_FluxTransference takes up to 2000 flux (soft first, hard at half) off an allied ship within 1550 su and adds 2000 flux to the user (overload 2.5 s if that fills the capacity); in 0.6, out 0.1, 2 charges, +1 per 10 s; NA_FluxTransferenceAI needs 2000 flux of headroom and an ally above 0.33 flux. About 4 uses in 90 s (judgment) = 8000 flux = 89 flux a second of the Occator's own load (dissipation 250). The relief to the ally is not scored"
 na_massinflation,TAKEN_ALL,0.35,0.2,"Mass-Inflation Singularity (Krun Macula (X)): NA_MassInflation at full charge slows every enemy within NA_GravityDrag.RANGE 1500 su: time x(1 - 0.9 x f) for 5 s, f = 1 up to 2.5 s then falling to 0.5, scaled by distance (1.2 - d/1500); average enemy time x0.21 at point blank, x0.5 at 900 su, x0.35 used (judgment). In 1, out 0.25, cooldown 20 (21.25 s cycle): 5 s of 21.25 = 0.24 x AI 0.85 = 0.2. Enemy projectiles in range lose up to 90% speed, enemy missiles take 75% of hit points, fighters take 200. Own damage taken x0.9 during charge"
 na_massinflation,NOFIRE,1.0,0.05,Mass-Inflation Singularity: noFiring TRUE for in 1 + out 0.25 = 1.25 s of each 21.25 s cycle = 0.059 x AI 0.85 = 0.05
-na_brokenwings,DISS,1.5,0.4,"Broken Wings (Nanz, Voyager; Stargazer): NA_BrokenWings.apply sets flux dissipation +50% while the state is in, active or out: 2.5 + 5 + 1.5 = 9 s of a 19 s cycle (cooldown 10, no charge limit) = 0.47 x AI 0.85 = 0.4. Max speed +25, turn +40 and +25%"
+na_brokenwings,DISSPCT,1.5,0.4,"Broken Wings (Nanz, Voyager; Stargazer): NA_BrokenWings.apply sets flux dissipation +50% while the state is in, active or out: 2.5 + 5 + 1.5 = 9 s of a 19 s cycle (cooldown 10, no charge limit) = 0.47 x AI 0.85 = 0.4. Max speed +25, turn +40 and +25%"
 na_brokenwings,REGEN_BE,2.0,0.4,"Broken Wings: energy and missile ammo regen +100% over the same window. The EMP arcs (every 0.15-0.3 s, 200 + 75 x flux level high-explosive damage and EMP, about 37 arcs a use) need a stardust swarm and have no row kind"
 na_relativitydrive,VENT_FLAT,680,0.1,"Relativity Drive (Mare Crisium, Mare Imbrium): NA_RelativityDrive sets the ship's time x(1 + 9 x effect level): average x7.9 over the 3.6 s window (in 0.2, active 1.9, out 1.5, cooldown 0.1), so one use is about 28 s of ship time and clears all flux it carries (about 0.7 x flux capacity = 2450 on a Mare Crisium, 680 a second over 3.6 s). 2 charges, +1 per 12.5 s; NA_RELATIVITYDRIVEAI always fires it above 0.9 flux: about 3 uses in 90 s (judgment) = 10.8 s x AI 0.85 = 0.1"
 na_relativitydrive,NOFIRE,1.0,0.1,Relativity Drive: noFiring TRUE for the whole 3.6 s window; 3 uses x 3.6 s / 90 s = 0.12 x AI 0.85 = 0.1. The x2.5 rate of fire bonus while it runs is unusable
@@ -266,3 +266,17 @@ armaa_flarelauncher_active,PD_NEED,0.85,1.0,Active Flare Launcher (Caymon).
 ii_flares,PD_NEED,0.9,1.0,Imperial Flares: 5 uses.
 uaf_flarelauncher,PD_NEED,0.9,1.0,Ship Flare System: 5 uses.
 stardust_solarwind,WING_DMG,1.25,0.58,"Solar Wind (Stardust Ventures 0.9.7, Solar Flare): own fighters damage +20%, speed +25%, range +16.5% for 20 s every 31 s; counted as x1.25 (judgment)"
+# 0.5.136 (review 12/16, plans/2026-12-16-ao-review/out/ships.md)
+cs_spinout,ROF_MIS,2.0,0.29,"Crab Shack Spinout (Longquest): missile rate of fire x2 (cs_spinout.kt line 35); 15 s on, 1 s out, cooldown 30: 0.337 x 0.85"
+rat_spatial_disturbance,TIME,3.0,0.13,"RAT Spatial Disturbance (Genesis): ship time 1 + 2 x level (SpatialDisturbanceSystem.kt line 40-46), no phasing; 3 charges, 1 per 13.3 s, 2 s a use: 0.15 x 0.85"
+uw_incubusdrive,ROF_ENE,2.0,0.25,"Underworld Incubus Drive (Succubus): energy rate of fire x(1 + 2 x flux level) above 25% flux (UW_IncubusDriveStats line 81-83), value at half flux; 2 charges, 1 per 6.7 s, 2 s a use: 0.30 x 0.85"
+uw_incubusdrive,DISS,2.0,0.25,"Incubus Drive: dissipation x(1 + 2 x flux level), same window"
+uw_incubusdrive,DMG_BEAM,1.5,0.25,"Incubus Drive: beam damage x(1 + flux level), same window"
+tahlan_droneoverdrive,WING_DMG,2.0,0.45,"Tahlan Drone Overdrive (Samaveda): own fighters energy rate of fire x2 at flux x0.5 (DroneOverdriveStats.kt line 32-33, EFFECT_MULT 2); 0.5/10/0.5, cooldown 10: 0.52 x 0.85"
+stardust_missileaugmenter,DMG_MIS,1.1,0.35,"Stardust Missile Augmenter (Twilight Defiance): missile damage x1.1, range x1.1 (stardust_MissileAugmenterStats line 15-16); 1/5/1, cooldown 10: 0.41 x 0.85"
+armaa_fullerAuto,TIME,1.25,0.35,"armaa Fuller Auto (Valken-X S-II): ship time 1 + 0.25 x level (armaa_fullerAutoStats line 26); 1/5/1, cooldown 10: 0.41 x 0.85"
+armaa_fullerAuto,FLUXSHOT_BE,0.85,0.35,"Fuller Auto: ballistic and energy flux cost -15%, same window"
+diableavionics_citadel,RANGE_PCT_BE,50,0.4,"Diable Avionics Citadel (Virtuous Defender): toggle, ballistic and energy range +50% (Diableavionics_citadelStats line 32-33); uptime 0.4 is a judgment for a siege toggle"
+diableavionics_citadel,FLUXSHOT_BE,0.25,0.4,"Citadel: ballistic and energy flux cost x0.25 (line 35-36)"
+diableavionics_citadel,DISS,0.5,0.4,"Citadel: dissipation x0.5 (line 41)"
+diableavionics_citadel,TAKEN_SHIELD,0.25,0.4,"Citadel: shield damage taken x0.25 (line 27); speed x0.25"

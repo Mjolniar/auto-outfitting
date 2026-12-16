@@ -1,5 +1,24 @@
 # Patch notes
 
+## 0.5.136 - 2026-12-16
+
+- Build score: Vents and capacitors count the ship's flux multipliers (Safety Overrides, Militarized Subsystems, XIV hulls, Faulty Power Grid, timeflow).
+- Build score: Added damage taken by damage type, hit strength against armor, weapon and engine repair time, minimum armor, hull repair in combat and soft flux from shield hits. Solar Shielding, Enhanced Structural Upgrade, Imperial Targeting Package and Automated Repair Unit score higher.
+- Build score: Fusion Cores counts by how close the fit's weapon flux comes to the ship's dissipation.
+- Missiles: Fixed the Cloudburst and Stormfront launchers, the Tornado and the Inferno counting their warheads twice. Cloudburst was rated about 6 times too high.
+- Missiles: The P-Wave launcher counts its reload only on phase ships. Missiles that reload lose a share to enemy point defense, as other missiles do.
+- Weapons: Composite weapons from Emergent Threats get no ballistic bonuses. The Stinger Catapult counts about half as much for point defense.
+- Weapons: Hazard MRM and Semibreve are left out of fits. Both can damage their own ship.
+- Optimize fleet: Fixed ships with the no_autofit tag being skipped, such as the Genesis and Ninmah. Owned ships with ordinary mounts get weapons, hullmods and s-mods. Script ships and parts with nothing to fit stay as they are.
+- Optimize fleet: Ships hired through Nexerelin mercenary contracts stay as they are and get no augments or upgrade levels.
+- Optimize fleet: Fixed later passes leaving small mounts empty that the first pass had filled, seen on Onslaughts.
+- Hullmods: Fixed Armor Energizer Matrix being fitted with drawbacks off. Its dissipation penalty shows only in combat.
+- Hullmods: The s-mod forms of Cosmic Shunt and Superconducting Conduits count their larger effects. Phase coil hullmods from other mods count like Adaptive Phase Coils.
+- Roles: Carriers that the game flies as line ships are battle carriers. 12 mod hulls have corrected roles.
+- Roles: The Iapetus (TW), Persean Express, Jaydee Atlas, Knarr, Collier and Carrack get combat fits.
+- Ship systems: Added Spinout (Longquest), Spatial Disturbance (Genesis), Incubus Drive, Drone Overdrive, Missile Augmenter, Fuller Auto (Valken-X) and Citadel.
+- Log: A ship that keeps its plan from an earlier pass gets a line with both scores.
+
 ## 0.5.135 - 2026-12-16
 
 - Random Assortment of Things: Optimize fleet places hull alterations. Each one in cargo, in this market's storage or on a ship goes to the ship where it adds the most to the build score for the ship's deployment points. One per ship.

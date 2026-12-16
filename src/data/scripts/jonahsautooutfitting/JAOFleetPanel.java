@@ -460,8 +460,9 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         }
         for (JAOFleetPlan.ShipPlan s : job.fleet.ships) {
             if (!s.keep) continue;
-            // 0.5.97: the no_autofit tag
-            if (s.noAutofit) notes.append(s.name).append(" stays as it is, since its mod marks the hull so autofit leaves it alone (the Autofit button still works on it). ");
+            // 0.5.97: the no_autofit tag; 0.5.136: only hulls JAOOptimizer.keepHull names
+            if (s.hired) notes.append(s.name).append(" stays as it is, since it's a hired ship and whatever is on it goes with it when the contract ends. ");
+            else if (s.noAutofit) notes.append(s.name).append(" stays as it is, since it has nothing a fit can change or its mod runs the fit by script. ");
             else notes.append(s.name).append(" stays as it is, since it's the ship on the refit screen and it still has its stock loadout (show another ship first, or change something on it by hand once). ");
         }
         if (job.crShips > 0) notes.append("Refitting in space costs CR, same as on the refit screen, so ").append(job.crShips)

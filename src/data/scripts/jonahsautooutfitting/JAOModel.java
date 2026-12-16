@@ -86,7 +86,7 @@ final class JAOModel {
         int steps = 10;
         if (pool > 0f) {
             for (int k = 0; k < steps; k++) {
-                float cur = a0 * (1f - (k + 0.5f) / steps * (1f - MIN_ARMOR));
+                float cur = a0 * (1f - (k + 0.5f) / steps * (1f - s.minArmor));
                 float rate = 0f;
                 for (float[] m : INCOMING_MIX) {
                     int dt = (int) m[0];
@@ -95,7 +95,7 @@ final class JAOModel {
                 t += pool / steps / Math.max(1e-4f, rate * at);
             }
         }
-        float floor = a0 * MIN_ARMOR, hr = 0f;
+        float floor = a0 * s.minArmor, hr = 0f;
         for (float[] m : INCOMING_MIX) {
             int dt = (int) m[0];
             hr += m[2] * armorFactor(m[1] * ARMOR_MULT[dt], floor * s.armorEffMult, s.maxDr);
@@ -170,6 +170,21 @@ final class JAOModel {
      * needs some capacitors (Grievous69's 0.98 guide); the model had valued Hardened Shields only as shield HP. Charging
      * incoming fire against the guns' flux budget instead (tried first) pushed every fit to flux-cheap weapons.
      */
+    /**
+     * 0.5.136: {armor, hull} damage taken by damage type against INCOMING_MIX (Solar Shielding: energy x0.9): the sum of
+     * share x the layer's multiplier x the ship's own for that type, over the same sum without the ship's. 1 = no change.
+     */
+    static float[] hullTypeFactors(float[] byType) {
+        float ab = 0f, am = 0f, hb = 0f, hm = 0f;
+        for (float[] m : INCOMING_MIX) {
+            int t = (int) m[0];
+            float k = Math.max(0f, byType[t]);
+            ab += m[2] * ARMOR_MULT[t]; am += m[2] * ARMOR_MULT[t] * k;
+            hb += m[2]; hm += m[2] * k;
+        }
+        return new float[]{am / ab, hm / hb};
+    }
+
     static float duty(Ship s, float diss) {
         if (!s.shield) return 1f;
         float hold = DUTY_HARD * Math.max(1f, s.cap);
@@ -448,6 +463,12 @@ final class JAOModel {
         float phaseRegen = 1f;
         /** Its script fixes the charge count (jao_weapon_effects fixedAmmo, 0.5.50): charge bonuses do nothing. */
         boolean fixedAmmo;
+        /** 0.5.136: its script reloads it only while its ship is phased (jao_weapon_effects phaseOnlyRegen, RAT's P-Wave launcher). */
+        boolean phaseOnlyRegen;
+        /** 0.5.136: a COMPOSITE weapon: takes no ballistic, energy or missile bonus (its own tooltip says so). */
+        boolean noClassMods;
+        /** 0.5.136: shots in a burst (slowPd). */
+        int shots;
     }
 
     static final class Target {
@@ -545,6 +566,16 @@ final class JAOModel {
          * (Ordnance Expertise 1.5 / elite 20; ordnance() adds them for the fit's OP).
          */
         float fluxPerWeaponOp, capPerWeaponOp;
+        /**
+         * 0.5.136 (review 12/16): the stats' multipliers, which the game applies to vents and capacitors too (they are flat
+         * mods on flux_dissipation and flux_capacity; modified = (base + percent + flat) x mult): Safety Overrides x2,
+         * Militarized Subsystems, XIV hulls, Faulty Power Grid, and the ship's time rate on dissipation.
+         */
+        float ventScale = 1f, capScale = 1f;
+        /** 0.5.136: dissipation and hard flux dissipation that run only near full flux (Fusion Cores, above 75%): hotShare() of them counts. */
+        float hotDiss = 1f, hotHard;
+        /** 0.5.136: hit strength against armor, weapon and engine repair time, the least share of armor that stays. */
+        float hitMult = 1f, repairTime = 1f, minArmor = MIN_ARMOR;
         /** Damage to frigates / destroyers / cruisers / capitals (Target Analysis), damage to fighters (Point Defense). */
         float[] sizeDmg = {1f, 1f, 1f, 1f};
         float fighterDmg = 1f;
@@ -635,6 +666,7 @@ final class JAOModel {
             s.fragRegen = fragRegen; s.fragSize = fragSize; s.hullmodWeapons = hullmodWeapons; s.armorEffMult = armorEffMult;
             s.hullRegen = hullRegen; s.hullRegenCap = hullRegenCap; s.hardBeamsAll = hardBeamsAll; s.hardBeamIds = hardBeamIds; s.misRate = misRate; s.lidarHp = lidarHp; s.lidarOther = lidarOther; s.pdNeedMult = pdNeedMult; s.noFire = noFire; s.chronos = chronos; s.weaponRange = weaponRange;
             s.armorRegen = armorRegen;
+            s.ventScale = ventScale; s.capScale = capScale; s.hotDiss = hotDiss; s.hotHard = hotHard; s.hitMult = hitMult; s.repairTime = repairTime; s.minArmor = minArmor;
             s.phaseCost = phaseCost; s.eqAdd = eqAdd; s.eqCap = eqCap;
             s.lidarBig = lidarBig; s.efSmall = efSmall; s.efMedium = efMedium; s.efCap = efCap;
             s.bandLow = bandLow; s.bandHigh = bandHigh; s.bandMinus = bandMinus; s.unguided = unguided;
@@ -649,8 +681,8 @@ final class JAOModel {
     static Ship ordnance(Ship base, float weaponOp) {
         if ((base.fluxPerWeaponOp <= 0f && base.capPerWeaponOp <= 0f) || weaponOp <= 0f) return base;
         Ship s = base.copy();
-        s.diss += s.fluxPerWeaponOp * weaponOp;
-        s.cap += s.capPerWeaponOp * weaponOp;
+        s.diss += s.fluxPerWeaponOp * weaponOp * s.ventScale;
+        s.cap += s.capPerWeaponOp * weaponOp * s.capScale;
         return s;
     }
 
@@ -873,8 +905,8 @@ final class JAOModel {
         // ESR Fire Control Equalizer: min(200, 800 - the weapon's own range), added to the other base-range bonuses
         if (s.eqAdd > 0f && (w.cls == BAL || w.cls == ENE) && w.range > 0f && w.range < s.eqCap) base += Math.min(s.eqAdd, s.eqCap - w.range);
         if (w.beam && s.hsa && base > 200f) base = 200f + 0.5f * (base - 200f);
-        float pct = s.rangePct[w.cls] + (w.beam ? s.beamPct : 0f);
-        float flat = s.rangeFlat[w.cls] + (w.beam ? s.beamFlat : 0f);
+        float pct = (w.noClassMods ? 0f : s.rangePct[w.cls]) + (w.beam ? s.beamPct : 0f);
+        float flat = (w.noClassMods ? 0f : s.rangeFlat[w.cls]) + (w.beam ? s.beamFlat : 0f);
         // Point Defense elite: point-defense weapons reach 200 further (the game skips PD missiles)
         // 0.5.107: the game reads the PD hint only (E.computeExtraRangeFlat); PD_ONLY alone gets no bonus
         if (w.pd && w.cls != MIS) flat += w.beam ? s.pdBeamRange : s.pdRange;
@@ -884,7 +916,7 @@ final class JAOModel {
         if (w.pd && !w.beam && w.cls != MIS) { pct += s.pdPct; baseM = s.pdMult; }
         // 0.5.102: beam PD weapons get the beam PD percent and multiplier (the game's range code, as for non-beam PD)
         if (w.pd && w.beam) { pct += s.pdBeamPct; baseM = s.pdBeamMult; flatM = s.pdBeamMult; }
-        float r = Math.max(0f, ((base + base * pct / 100f) * baseM + flat * flatM) * s.rangeMult[w.cls] * (w.beam ? s.beamMult : 1f));
+        float r = Math.max(0f, ((base + base * pct / 100f) * baseM + flat * flatM) * (w.noClassMods ? 1f : s.rangeMult[w.cls]) * (w.beam ? s.beamMult : 1f));
         if (w.cls != MIS && r > s.threshold) r = s.threshold + (r - s.threshold) * s.pastThreshold;
         return r;
     }
@@ -1135,13 +1167,26 @@ final class JAOModel {
             case "ARMOR": if (cls.equals("REGEN")) s.armorRegen += mult * share; break;
             default:
                 if (what.equals("NOFIRE")) s.noFire = 1f - (1f - s.noFire) * (1f - clamp(mult * share, 0f, 0.9f));
-                else if (what.equals("DISS")) s.diss *= eff;
-                else if (what.equals("CAP")) s.cap *= eff;
+                else if (what.equals("DISS")) { s.diss *= eff; s.ventScale *= eff; }
+                // a percent in the script: the hull's own dissipation only, vents not (MutableStat: (base + percent + flat) x mult)
+                else if (what.equals("DISSPCT")) s.diss *= eff;
+                else if (what.equals("HOTDISS")) s.hotDiss *= eff;
+                else if (what.equals("HOTHARD")) s.hotHard = clamp(s.hotHard + mult * share, 0f, 1f);
+                else if (what.equals("CAP")) { s.cap *= eff; s.capScale *= eff; }
                 else if (what.equals("UPKEEP")) s.upkeep *= eff;
                 else if (what.equals("SPEED")) s.speed *= eff;
                 else if (what.equals("HARDDISS")) s.hardDiss = clamp(s.hardDiss + mult * share, 0f, 1f);
-                else if (what.equals("TIME")) { s.diss *= eff; s.speed *= eff; for (int c = 0; c < s.rofMult.length; c++) s.rofMult[c] *= eff; }
+                else if (what.equals("TIME")) { s.diss *= eff; s.ventScale *= eff; s.speed *= eff; for (int c = 0; c < s.rofMult.length; c++) s.rofMult[c] *= eff; }
         }
+    }
+
+    /**
+     * 0.5.136: how much of an effect that runs only above about 75% flux a fit sees, by its weapon flux against its
+     * dissipation: none up to half, all from once the dissipation; hits on a shield give a quarter at least (judgment).
+     */
+    static float hotShare(Ship s, float load, float diss) {
+        float budget = Math.max(1f, diss - (s.shield ? SHIELD_UPTIME * s.upkeep : 0f));
+        return clamp((load / budget - 0.5f) / 0.5f, s.shield ? 0.25f : 0f, 1f);
     }
 
     /** Score with an optional breakdown map (for the debug log). */
@@ -1154,14 +1199,16 @@ final class JAOModel {
         for (int i = 0; i < n; i++) {
             W w = fits.get(i).w;
             Eff x = new Eff();
-            float rof = w.wing || w.hullmod ? 1f : s.rofMult[w.cls];
+            float rof = w.wing || w.hullmod || w.noClassMods ? 1f : s.rofMult[w.cls];
             // wings fly from this ship's deck: its refit time, replacement rate and engagement range (deckFactor)
-            float dm = w.wing ? s.deck : w.hullmod ? 1f : s.dmgMult[w.cls] * (w.beam ? s.beamDmgMult : 1f);
+            float dm = w.wing ? s.deck : w.hullmod ? 1f : (w.noClassMods ? 1f : s.dmgMult[w.cls]) * (w.beam ? s.beamDmgMult : 1f);
             // High Scatter Amplifier's +10% beam damage is in beamDmgMult already (0.5.59: it was counted twice)
             float base = w.wing ? w.dps : chargedDps(w, s, p.fightSeconds);
             float fluxScale = w.dps > 0f ? base / w.dps : 1f;
             x.dps = base * dm * rof * w.prior;
-            x.flux = w.wing ? 0f : w.hullmod ? w.flux : w.flux * fluxScale * s.fluxMult[w.cls] * (w.beam ? s.beamFluxMult : 1f) * rof;
+            // 0.5.136: missiles that reload lose the same share to the target's point defense as finite ones
+            if (w.cls == MIS && !w.wing && !w.hullmod && (!w.pd || w.pdAlso)) x.dps *= pdSurvival(w, s.missileHp);
+            x.flux = w.wing ? 0f : w.hullmod ? w.flux : w.flux * fluxScale * (w.noClassMods ? 1f : s.fluxMult[w.cls]) * (w.beam ? s.beamFluxMult : 1f) * rof;
             // Missile Autoloader reloads small missiles without regeneration in small missile slots (MissileAutoloader)
             boolean reload = w.size == 0 && fits.get(i).slotSize == 0 && fits.get(i).slotType == SLOT_MIS && w.regen <= 0f;
             x.pool = w.pool * dm * (w.cls == MIS ? s.ammoMult * (reload ? s.ammoSmallMis : 1f) : 1f) * w.prior;
@@ -1198,6 +1245,13 @@ final class JAOModel {
         limitShared(s, fits, p, e);
 
         // MagicLib interference eats dissipation; then the flux budget the AI fires within (mechanics 3.4, 8.3)
+        if (s.hotDiss != 1f || s.hotHard > 0f) {
+            float hot = hotShare(s, load, s.diss - interferenceLoss(s, fits));
+            s = s.copy();
+            // a percent of the hull's own dissipation, the vents not (Fusion Cores: modifyPercent 250)
+            s.diss += Math.max(0f, s.diss - s.vents * 10f * s.ventScale) * (s.hotDiss - 1f) * hot;
+            s.hardDiss = clamp(s.hardDiss + s.hotHard * hot, 0f, 1f);
+        }
         float diss = s.diss - interferenceLoss(s, fits);
         // shield upkeep only runs while the shield is up (SHIELD_UPTIME of a fight)
         float budget = Math.max(1f, diss - (s.shield ? SHIELD_UPTIME * s.upkeep : 0f));
@@ -1528,6 +1582,8 @@ final class JAOModel {
         // 0.5.88: tougher weapons and engines (EMP knocks them out less) at half the EMP weight; a shorter overload on a
         // shielded ship, OVERLOAD_W per share of the overload removed
         resist *= 1f + 0.5f * EMP_W[Math.max(0, Math.min(3, s.size))] * clamp(1f - 1f / Math.max(0.1f, s.weaponHealth), 0f, 1f);
+        // 0.5.136: weapons and engines back sooner (Automated Repair Unit x0.5) at the same weight
+        resist *= 1f + 0.5f * EMP_W[Math.max(0, Math.min(3, s.size))] * clamp(1f - s.repairTime, -0.5f, 1f);
         if (s.shield) resist *= 1f + OVERLOAD_W * clamp(1f - s.overloadMult, -1f, 1f);
         float stay = duty(s, diss);
         float score = (float) (Math.pow(offense, p.offenseW) * Math.pow(ehp * outrange, 1f - p.offenseW)) * cr * pdFactor * fluxFactor * groupFactor * capPenalty * mobility * cover * startCr * malf * resist * stay * carrierPen * (1f + s.extra);
@@ -1656,14 +1712,14 @@ final class JAOModel {
             for (int i = 0; i < n; i++) {
                 W w = fits.get(i).w;
                 float am = ARMOR_MULT[w.dmg];
-                if (mRate[i] > 0f) rate += mRate[i] * am * armorFactor(armorHit(w) * am, pa);
+                if (mRate[i] > 0f) rate += mRate[i] * am * armorFactor(armorHit(w) * (ship == null || w.wing || w.hullmod ? 1f : ship.hitMult) * am, pa);
                 // 0.5.99: direct hull damage leaves the armor as it is
                 if (w.extraFrac > 0f && !w.extraDirect) {
                     float ae = ARMOR_MULT[w.extraDmg];
                     rate += (mRate[i] + 0.8f * Math.max(0f, effB[i])) * w.extraFrac * ae * armorFactor(w.extraHit * ae, pa);
                 }
                 if (effB[i] <= 0f) continue;
-                rate += 0.8f * effB[i] * am * armorFactor(armorHit(w) * am, pa);
+                rate += 0.8f * effB[i] * am * armorFactor(armorHit(w) * (ship == null || w.wing || w.hullmod ? 1f : ship.hitMult) * am, pa);
             }
             t2 += rate <= 0.01f ? 600f / steps : chunk / rate;
             a -= chunk;
@@ -1674,14 +1730,14 @@ final class JAOModel {
         float hullRate = arc, direct = 0f;
         for (int i = 0; i < n; i++) {
             W w = fits.get(i).w;
-            if (mRate[i] > 0f) hullRate += mRate[i] * armorFactor(armorHit(w) * ARMOR_MULT[w.dmg], hullFloor);
+            if (mRate[i] > 0f) hullRate += mRate[i] * armorFactor(armorHit(w) * (ship == null || w.wing || w.hullmod ? 1f : ship.hitMult) * ARMOR_MULT[w.dmg], hullFloor);
             if (w.extraFrac > 0f) {
                 float x = (mRate[i] + Math.max(0f, effB[i])) * w.extraFrac;
                 if (w.extraDirect) { hullRate += x; direct += x; }
                 else hullRate += x * armorFactor(w.extraHit * ARMOR_MULT[w.extraDmg], hullFloor);
             }
             if (effB[i] <= 0f) continue;
-            hullRate += effB[i] * armorFactor(armorHit(w) * ARMOR_MULT[w.dmg], hullFloor);
+            hullRate += effB[i] * armorFactor(armorHit(w) * (ship == null || w.wing || w.hullmod ? 1f : ship.hitMult) * ARMOR_MULT[w.dmg], hullFloor);
         }
         // 0.5.99: direct hull damage already landed while the armor was going
         float hullLeft = Math.max(0f, t.hull - direct * t2);
@@ -1732,9 +1788,14 @@ final class JAOModel {
      */
     static float chargedDps(W w, Ship s, float fight) {
         if (w.regen <= 0f || w.burstDps <= w.dps * 1.05f || w.ammoMax <= 0f) return w.dps;
+        // 0.5.136: one magazine a fight, and what reloads in the share of it spent phased
+        if (w.phaseOnlyRegen) {
+            float mag = w.dps * w.ammoMax * (w.cls == MIS ? s.ammoMult : 1f) / (w.regen * Math.max(30f, fight));
+            return Math.min(w.burstDps, mag + (s.phase ? w.dps * PHASE_TIME : 0f));
+        }
         // 0.5.102: missiles that regenerate get the missile ammo bonus (Expanded Missile Racks) on their magazine
-        float ammo = w.fixedAmmo ? 1f : w.cls == BAL ? s.ammoBal : w.cls == ENE ? s.ammoEn : w.cls == MIS ? s.ammoMult : 1f;
-        float regen = w.cls == BAL ? s.regenBal : w.cls == ENE ? s.regenEn : w.cls == MIS ? s.regenMis : 1f;
+        float ammo = w.fixedAmmo || w.noClassMods ? 1f : w.cls == BAL ? s.ammoBal : w.cls == ENE ? s.ammoEn : w.cls == MIS ? s.ammoMult : 1f;
+        float regen = w.noClassMods ? 1f : w.cls == BAL ? s.regenBal : w.cls == ENE ? s.regenEn : w.cls == MIS ? s.regenMis : 1f;
         // faster reload while phased (0.5.50: RAT's Hyperspatial Javelin and Dart): the script adds the weapon's own base
         // reload once more while phased, not scaled by the ship's regen bonus, on phase-cloak ships for the share of the fight
         // they spend phased
@@ -1780,8 +1841,11 @@ final class JAOModel {
      */
     static final float SLOW_PD_CYCLE = 4f, SLOW_PD_MAX_CYCLE = 30f;
 
+    /** 0.5.136: plain PD guns with at most this many shots a burst count too (Emergent Threats' Stinger Catapult: 3 mines every 7.5 s). */
+    static final int SLOW_PD_SHOTS = 3;
+
     static float slowPd(W w) {
-        if (w == null || !w.pd || !w.pdAlso || w.pdOnly || w.cls == MIS || w.beam || w.wing) return 1f;
+        if (w == null || !w.pd || (!w.pdAlso && (w.shots < 1 || w.shots > SLOW_PD_SHOTS)) || w.pdOnly || w.cls == MIS || w.beam || w.wing) return 1f;
         if (w.cycle <= SLOW_PD_CYCLE || w.cycle > SLOW_PD_MAX_CYCLE) return 1f;
         return SLOW_PD_CYCLE / w.cycle;
     }
@@ -1930,8 +1994,9 @@ final class JAOModel {
         int[] vc = fluxFill(s, fits, opLeft);
         if (Float.isNaN(ratio) || ratio <= 0f) return vc;
         int total = vc[0] + vc[1], lo = Math.min(fluxWant(s, fits, opLeft), vc[0]), hi = Math.min(s.maxVents, total);
-        // (cap + 200 c) / (diss + 10 v) = ratio with c = total - v
-        float vf = (200f * total - ratio * s.diss + s.cap) / (200f + 10f * ratio);
+        // (cap + 200 c) / (diss + 10 v) = ratio with c = total - v (200 and 10 times the stats' multipliers)
+        float pc = 200f * s.capScale, pv = 10f * s.ventScale;
+        float vf = (pc * total - ratio * s.diss + s.cap) / Math.max(1f, pc + pv * ratio);
         int v = Math.max(lo, Math.min(hi, Math.round(vf)));
         if (total - v > s.maxCaps) v = Math.min(hi, total - s.maxCaps);
         return new int[]{v, Math.max(0, total - v)};
@@ -1943,13 +2008,13 @@ final class JAOModel {
         for (Fit f : fits) {
             W w = f.w;
             if (w.wing) continue;
-            float fl = w.flux * s.fluxMult[w.cls] * (w.beam ? s.beamFluxMult : 1f) * s.rofMult[w.cls];
+            float fl = w.flux * (w.noClassMods ? 1f : s.fluxMult[w.cls] * s.rofMult[w.cls]) * (w.beam ? s.beamFluxMult : 1f);
             load += w.pd ? 0.5f * fl : fl;
         }
         // the AI vents only in safe windows long enough to empty its flux, and never with a missile inbound, so AI ships
         // want dissipation past their load before capacity (0.5.11, research ai_behaviour_1106 SF-2: 1.25, was 1.1)
         float want = load * VENT_TARGET + (s.shield ? SHIELD_UPTIME * s.upkeep : 0f) - (s.diss - interferenceLoss(s, fits));
-        int v = Math.max(0, Math.min(Math.min(s.maxVents, opLeft), (int) Math.ceil(want / 10f)));
+        int v = Math.max(0, Math.min(Math.min(s.maxVents, opLeft), (int) Math.ceil(want / Math.max(1f, 10f * s.ventScale))));
         if (s.phase) v = Math.min(v, Math.max(0, opLeft / 2)); // phase ships lean on capacitors
         return v;
     }
@@ -1957,8 +2022,8 @@ final class JAOModel {
     static Ship withFlux(Ship base, int vents, int caps) {
         Ship s = base.copy();
         s.vents = vents; s.caps = caps;
-        s.diss += vents * 10f;
-        s.cap += caps * 200f;
+        s.diss += vents * 10f * s.ventScale;
+        s.cap += caps * 200f * s.capScale;
         return s;
     }
 

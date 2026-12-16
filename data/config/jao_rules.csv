@@ -49,7 +49,6 @@ interference,SKR_glare,MILD,Seeker settings: MILD (0.5.43; was STRONG)
 interference,SKR_ravager,MILD,Seeker settings: MILD (0.5.43; was STRONG)
 interference,armaa_curvyLaser,MILD,(n-1) x 40
 interference,SKR_targetPainterSmall,WEAK,(n-1) x 20
-interference,SKR_targetPainterMedium,WEAK,
 interference,SKR_kaleidoscope,WEAK,
 needs_hullmod,fragment,fragment_swarm,Fragment weapons do nothing without the Fragment Swarm hullmod
 # 0.5.2 (modscan_1105): scripts that move wings, and installers
@@ -221,10 +220,10 @@ combat,ah_enhanced_structure,ARMOR_REGEN:0.001:1:+ah_delta_subsystem,Delta: 0.1%
 combat,ah_flux_shield_matrix,TAKEN_SHIELD:0:0.2:-ah_delta_subsystem,no shield damage for 10 s after each 40 s charge
 combat,ah_flux_shield_matrix,TAKEN_ARMOR:0.15:0.167:+ah_delta_subsystem,Delta: armor and hull damage taken x0.15 for 10 s after each 50 s charge
 combat,ah_flux_shield_matrix,TAKEN_HULL:0.15:0.167:+ah_delta_subsystem,Delta: as above
-combat,ah_fusion_cores,DISS:3.5:0.11:-ah_alpha_subsystem,"above 75% flux: dissipation +250% for 5 s, 3 charges, 60 s cooldown: about 2 uses in 90 s"
-combat,ah_fusion_cores,HARDDISS:1:0.11:-ah_alpha_subsystem,full hard flux dissipation during the same 5 s
-combat,ah_fusion_cores,DISS:3.5:0.17:+ah_alpha_subsystem,"Alpha: 30 s cooldown, 4 charges: about 3 uses"
-combat,ah_fusion_cores,HARDDISS:1:0.17:+ah_alpha_subsystem,Alpha: as above
+combat,ah_fusion_cores,HOTDISS:3.5:0.11:-ah_alpha_subsystem,"above 75% flux: dissipation +250% for 5 s, 3 charges, 60 s cooldown: about 2 uses in 90 s"
+combat,ah_fusion_cores,HOTHARD:1:0.11:-ah_alpha_subsystem,full hard flux dissipation during the same 5 s
+combat,ah_fusion_cores,HOTDISS:3.5:0.17:+ah_alpha_subsystem,"Alpha: 30 s cooldown, 4 charges: about 3 uses"
+combat,ah_fusion_cores,HOTHARD:1:0.17:+ah_alpha_subsystem,Alpha: as above
 combat,ah_galvanized_armor,TAKEN_ARMOR:0.755:1:SHIELDHULL&-ah_delta_subsystem,x(1 - 0.7 x hard flux); 0.35 average hard flux (judgment)
 combat,ah_galvanized_armor,TAKEN_ARMOR:0.72:1:SHIELDHULL&+ah_delta_subsystem,Delta: 0.8 x hard flux
 combat,ah_galvanized_armor,TAKEN_ARMOR:0.88:1:NOSHIELDHULL,half effect without a shield
@@ -243,7 +242,7 @@ combat,ah_overcharge,TAKEN_ALL:0.7:0.23:+ah_delta_subsystem,"Delta: damage taken
 combat,ah_prismatic_shield,TAKEN_SHIELD:0.8125:0.3,above 60% hard flux x0.65 instead of x0.8 (judgment 30% of a fight)
 combat,ah_submatter_shield,HARDDISS:1:0.7,full hard flux dissipation while the ship system is off (judgment 70%)
 combat,ah_thermal_conduits,HARDDISS:0.1:0.85,10% hard flux dissipation while the ship system is off
-combat,ah_thermal_conduits,DISS:1.24:0.6,above 20% flux +8% dissipation per 10% flux; 50% flux for 60% of the fight (judgment)
+combat,ah_thermal_conduits,DISSPCT:1.24:0.6,above 20% flux +8% dissipation per 10% flux; 50% flux for 60% of the fight (judgment)
 combat,ah_thermal_conduits,DMG_ENE:1.075:0.6,"+2.5% energy damage per 10% flux above 20%, same judgment"
 combat,ah_vista,TIME:1.065:1,"timeflow +7% rising 1% per 40 s to 15%, x lowest hull level reached: 8.1% average over 90 s x 0.8 hull level (judgment) = 6.5%"
 combat,ah_weapon_control_supercomputer,ROF_BE:1.1:1:-ah_alpha_subsystem,rate of fire +20% x (1 - flux); 50% average flux (judgment)
@@ -340,7 +339,6 @@ combat,na_hardlightmatrix,TAKEN_ARMOR:0.64:0.8,"Hardlight Matrix: armor damage x
 combat,na_hardlightmatrix2,TAKEN_SHIELD:0.1:0.8,"Aegis Deflectors: two generators, shield damage taken x0.1; share 0.8 (judgment: modules alive and not overloading or venting)"
 combat,na_energizedarmor,TAKEN_HULL:0.65:0.5,Armor Energizer Matrix: hull damage taken x(1 - 0.5 x sqrt(E / Emax)); energy at half of max on average (judgment) gives x0.65; share 0.5
 combat,na_energizedarmor,TAKEN_ARMOR:0.85:0.5,Armor Energizer Matrix: effective armor +213/320/426/566 at half energy; about x0.85 armor damage (judgment); share 0.5
-combat,na_superconductingconduits,ROF_MIS:1.25:1,"Superconducting Conduits: missile cooldown x(1 + r); r 0.6 up to T OP of missile and synergy weapons (T 10/20/40/80), 0.3 at 2T, 0.2 from 3T; a typical fit at 1.2 x T gives r 0.5 and a 0.65 cooldown share gives x1.28 (judgment). Misses the 4 energy-type synergy weapons and missile ammo regen"
 combat,na_stargazerdiss,VENT_FLAT:60:0.8:FRIGATE,Cosmic Shunt: +4 dissipation per live mote; 15 motes at full swarm; share 0.8 (judgment: motes spent by weapons or lost to damage)
 combat,na_stargazerdiss,VENT_FLAT:120:0.8:DESTROYER,Cosmic Shunt: +4 dissipation per live mote; 30 motes at full swarm; share 0.8 (judgment: motes spent by weapons or lost to damage)
 combat,na_stargazerdiss,VENT_FLAT:180:0.8:CRUISER,Cosmic Shunt: +4 dissipation per live mote; 45 motes at full swarm; share 0.8 (judgment: motes spent by weapons or lost to damage)
@@ -597,9 +595,49 @@ combat,rat_phase_stabiliser,DISS:1.5:0.4,"RAT Phase Stabiliser: time x1.5 while 
 combat,rat_phase_stabiliser,SPEED:1.5:0.4,"RAT Phase Stabiliser: as above, distance covered"
 combat,rat_boost_redirector,REGEN:1.75:0.2,"RAT Boost Redirector: ballistic and energy ammo regeneration x1.75 while the zero-flux boost runs, 20% of a fight (judgment)"
 combat,rat_boost_redirector,SPEED:0.5:0.06,"RAT Boost Redirector: zero-flux boost x0.5 (judgment: 3% of average speed)"
-combat,rat_soft_shields,TAKEN_SHIELD:0.9:1,"RAT Soft Shields: 20% of the shield's hard flux becomes soft flux, about half of it is dissipated in the fight (judgment)"
 combat,rat_plasmaticShield,TAKEN_ALL:0.95:1,"RAT Plasmatic Shield: an extra shield (1000 flux at 0.4) for 10 s of a 26 s cycle (judgment)"
 combat,rat_magneticStorm,PD_NEED:0.95:1,"RAT Magnetic Storm: arcs at missiles and fighters within 250 for 5 s of a 22 s cycle, 10 damage each (judgment)"
 fit_anyway,Stella_Tempestas7s,,"Rumours of Neoteric Designs Stella Tempestas: no_autofit on the hull; 13 ordinary mounts, 300 OP"
 fit_anyway,khe_tesseract,,"Khe's Tech Phase-Warped Tesseract: no_autofit on the hull; 11 ordinary universal mounts, 138 OP"
 fit_anyway,khe_facet,,"Khe's Tech Phase-Warped Facet: as khe_tesseract"
+# 0.5.136 (review 12/16, plans/2026-12-16-ao-review). keep_fit: a no_autofit hull (id or pattern) that stays as it is; every other owned no_autofit hull is fitted
+# drawback_normal: a drawback row that goes away as an s-mod. DISSPCT: a percent of the hull's own dissipation (vents not). HOTDISS, HOTHARD: only near full flux (JAOModel.hotShare)
+keep_fit,Mayawati*,,"Rumours of Neoteric Designs Mayawati: 21 OP, no open mounts; Mayawati_orb and Mayawati_orb2 are 0-OP script modules (ships.md 1.3)"
+keep_fit,cs_protodrake*,,"Crab Shack Protodrake: 0 OP, no mounts; 11 script-driven modules"
+keep_fit,moon_lord*,,"Crab Shack Moon Lord: monster, 0 OP, UNBOARDABLE"
+keep_fit,cs_radiance,,"Crab Shack Radiance: monster, 0 OP, UNBOARDABLE"
+keep_fit,cs_trueeye,,"Crab Shack True Eye: monster, 0 OP, UNBOARDABLE"
+keep_fit,tania_amalgam_*,,"Navarchy of Tania amalgams: 1000 OP combat spawns"
+keep_fit,tania_sandgrouse_boss_madman_fab,,"Navarchy of Tania: 1000 OP combat spawn of the Madman boss"
+keep_fit,tania_giant_asteroid*,,"Navarchy of Tania: script asteroid module, 1 OP, no mounts"
+keep_fit,tania_script_handler,,"Navarchy of Tania: script object, 0 OP, no mounts"
+keep_fit,na_echo_*,,"Nightcross Echo modules: na_fakemodule, 8 OP, no mounts"
+keep_fit,na_hardlightgenerator,,"Nightcross hardlight generator module: na_fakemodule, 8 OP, no mounts"
+role,yunru_shaft,Missile boat,Yunru Corkscrew (Missile Support): missile share 0.62 of slot potential; the support word gave Support (judgment)
+role,yunru_saint,Missile boat,Yunru Saint (Missile Support): missile share 0.50 of slot potential; the support word gave Support (judgment)
+role,CFT_arethusa,Carrier,CFT Arethusa (Combat Support Ship): capital with 4 bays and gun share 0.41; the support word gave Support (judgment)
+role,CFT_knarr,Carrier,CFT Knarr (Expeditionary Support): cruiser with 4 bays; the support word gave Support (judgment)
+role,jdp_shoebill,Battle carrier,Jaydee Shoebill (Support Minelayer): capital with 4 bays and the CARRIER and COMBAT hints; the support word gave Support (judgment)
+role,TTE_braijsa,Line,TTE Braijsa (Heavy Cruiser): speed 0.77 of the cruiser median; plasma jets gave Flanker (judgment)
+role,JYD_reliable,Line,JYD Reliable (Cruiser): speed 0.77 of the cruiser median; microburn gave Flanker (judgment)
+role,vice_praxis,Missile boat,Vice Praxis (Modified Cruiser): speed 0.62 of the cruiser median and missile share 0.50; microburn gave Flanker (judgment)
+role,uw_starscream,Battle carrier,Underworld Starscream (Combat Transport): speed 0.69 of the cruiser median and 1 bay; plasma jets gave Flanker (judgment)
+role,enforcer_threat,Brawler,Threat Tech Enforcer: speed 0.71 of the destroyer median like the vanilla Enforcer; its microburn gave Flanker (judgment)
+role,brawler_tritachyon,Brawler,Tri-Tachyon Brawler skin: same hull speed as the Brawler; plasma jets gave Skirmisher (judgment)
+role,brawler_tw,Brawler,Brawler (TW) skin: same hull speed as the Brawler; plasma jets gave Skirmisher (judgment)
+combat,na_superconductingconduits,ROF_MIS:1.25:1:NOSMOD=na_superconductingconduits,"Superconducting Conduits: missile cooldown x(1 + r); r 0.6 up to T OP of missile and synergy weapons (T 10/20/40/80), 0.3 at 2T, 0.2 from 3T; a typical fit at 1.2 x T gives r 0.5 and a 0.65 cooldown share gives x1.28 (judgment). Misses the 4 energy-type synergy weapons and missile ammo regen"
+combat,na_superconductingconduits,ROF_MIS:1.39:1:SMOD=na_superconductingconduits,"Superconducting Conduits s-mod: T doubled (20/40/80/160); the same fit sits at 0.6 x T, r 0.6, x1.39 with a 0.65 cooldown share (judgment)"
+combat,na_stargazerdiss,VENT_FLAT:30:0.8:SMOD=na_stargazerdiss&FRIGATE,Cosmic Shunt s-mod: STARDUST_RESPAWN_MAX_MULT +50%; +4 dissipation per extra mote; share 0.8 (judgment)
+combat,na_stargazerdiss,VENT_FLAT:60:0.8:SMOD=na_stargazerdiss&DESTROYER,Cosmic Shunt s-mod: STARDUST_RESPAWN_MAX_MULT +50%; +4 dissipation per extra mote; share 0.8 (judgment)
+combat,na_stargazerdiss,VENT_FLAT:90:0.8:SMOD=na_stargazerdiss&CRUISER,Cosmic Shunt s-mod: STARDUST_RESPAWN_MAX_MULT +50%; +4 dissipation per extra mote; share 0.8 (judgment)
+combat,na_stargazerdiss,VENT_FLAT:120:0.8:SMOD=na_stargazerdiss&CAPITAL,Cosmic Shunt s-mod: STARDUST_RESPAWN_MAX_MULT +50%; +4 dissipation per extra mote; share 0.8 (judgment)
+drawback_normal,na_energizedarmor,flux dissipation -5% in combat,"Nightcross Armor Energizer Matrix: the penalty is set only on a ship in combat or on the refit screen (getEntity is a ShipAPI), so the planner's stats never show it. As an s-mod there is none."
+combat,na_energizedarmor,DISSPCT:0.95:1:NOSMOD=na_energizedarmor,Armor Energizer Matrix: flux dissipation modifyPercent -5; the stats pass misses it (see drawback_normal)
+never_use,roider_hazard_mrm,,"Hazard MRM: HazardHazards explodes up to 4 loaded missiles of 250 HE on its own ship when the launcher is disabled, and applies 250 x missiles left to its own hull when it is destroyed (bypasses shields)"
+never_use,uaf_semibreve_base,,"Semibreve: nuke of 5000-8000 energy plus two later ticks on every ship within 600-750 of the blast, allies and its own ship included (uaf_mapField semibreveNuke, canDamageSource)"
+warship,iapetus_tw*,,"Emergent Threats-IX Iapetus (TW): designation Tanker Battleship, 340 OP, 6 large energy and 3 large missile mounts, no COMBAT hint; the logistics fit takes its job away"
+warship,dpl_persean_express,,"Domain Phase Lab Persean Express: designation Armed Transport, 120 OP, 6 mounts, no CIVILIAN hint"
+warship,jdp_atlas,,"JaydeePiracy Atlas: designation Bombardment Superfreighter, 200 OP, 9 ballistic mounts, no CIVILIAN hint"
+warship,CFT_knarr,,"Carter's Freetraders Knarr: CIVILIAN and COMBAT hints, 260 OP, large and 6 medium energy mounts; isCivilianNonCarrier wins over the COMBAT hint"
+warship,CFT_collier,,"Carter's Freetraders Collier: CIVILIAN and COMBAT hints; as CFT_knarr"
+warship,CFT_carrack,,"Carter's Freetraders Carrack: designation Combat Hauler, CIVILIAN and FREIGHTER hints, 140 OP, 10 mounts"

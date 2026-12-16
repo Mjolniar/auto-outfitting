@@ -199,6 +199,14 @@ public enum JAORole {
      * hull's max speed against the median of the loaded combat hulls of its size (0.5.59: slow frigates and destroyers
      * brawl, very fast cruisers flank).
      */
+    /**
+     * 0.5.136: a carrier whose hull has the CARRIER and COMBAT hints is flown as a line ship by the game (its AI stays back
+     * only without COMBAT), so it is a battle carrier, as the Mora, Drover and Legion.
+     */
+    static JAORole byHints(JAORole r, boolean carrierHint, boolean combatHint) {
+        return r == CARRIER && carrierHint && combatHint ? BATTLE_CARRIER : r;
+    }
+
     static JAORole detect(String designation, int size, boolean phase, int bays, float gunShare, float missileShare, boolean civilian,
                           String system, float speedRatio) {
         String d = designation == null ? "" : designation.toLowerCase(Locale.ROOT);

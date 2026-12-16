@@ -65,6 +65,8 @@ final class JAOFleetPlan {
         boolean keep;
         /** 0.5.97: kept because the hull or variant has the game's no_autofit tag (JAOOptimizer.noAutofit). */
         boolean noAutofit;
+        /** 0.5.136: a hired ship (JAOOptimizer.hired): nothing of the player's goes on it. */
+        boolean hired;
         /** 0.5.57: credits the plan spends at shops for this ship, and on s-mod changes. */
         double buyCost, changeCost;
         /** 0.5.57: s-mods the plan takes off and builds in with credits (the game's Change s-mods), and the lines saying so. */
@@ -210,7 +212,7 @@ final class JAOFleetPlan {
             s.locked = JAOLocks.locked(m);
             if (s.locked) locked++;
             // 0.5.97: hulls the game's fleet autofit leaves alone stay as they are
-            else if (JAOOptimizer.noAutofit(m)) { s.noAutofit = true; s.keep = true; }
+            else if (JAOOptimizer.noAutofit(m)) { s.noAutofit = true; s.keep = true; s.hired = JAOOptimizer.hired(m); }
             ships.add(s);
         }
         // warships first, then civilians (0.5.34): the story points one Optimize fleet may spend go to warships before
@@ -440,8 +442,13 @@ final class JAOFleetPlan {
             ShipVariantAPI asFitted = kept == null && keptKey != null && v.getStationModules().isEmpty() ? v.clone() : null;
             JAOCompat.Probe probe = JAOCompat.settle(v, capsFirst(v), s.member.getId());
             if (old != null) {
-                float vNew = score(v, others, s.member), vOld = score(old, others, s.member);
+                // 0.5.136: an empty mount costs here what it costs in the search. Without it a later pass that couldn't pay for
+                // a ship's bought guns took a fit with six small mounts empty (Optimize fleet 12/15, two Onslaughts)
+                float rawNew = score(v, others, s.member), rawOld = score(old, others, s.member), eNew = emptyShare(v), eOld = emptyShare(old);
+                float vNew = rawNew * (1f - JAOSearch.EMPTY_COST * eNew), vOld = rawOld * (1f - JAOSearch.EMPTY_COST * eOld);
                 if (vNew <= vOld * (1f + KEEP) && available(oldUsed, d.used)) {
+                    Global.getLogger(JAOFleetPlan.class).info(String.format(java.util.Locale.ROOT, "Auto Outfitting: %s keeps its earlier plan (new %.4g with %.0f%% of its mounts empty, earlier %.4g with %.0f%%)",
+                            s.name, rawNew, eNew * 100f, rawOld, eOld * 100f));
                     if (s.failed) { s.failed = false; failed--; }
                     give(d.used);
                     take(oldUsed);
@@ -912,6 +919,29 @@ final class JAOFleetPlan {
         JAOOptimizer o = new JAOOptimizer(plugin, v.clone(), delegate(member, new ArrayList<>()), JAOSettings.style, false, true);
         o.fleetMix = others;
         return o.scoreAsIs();
+    }
+
+    /** 0.5.136: size-weighted share of a fit's open mounts and bays with nothing in them (JAOSearch.emptyShare counts the search's slots). */
+    static float emptyShare(ShipVariantAPI v) {
+        float all = 0f, empty = 0f;
+        try {
+            for (com.fs.starfarer.api.loading.WeaponSlotAPI s : v.getHullSpec().getAllWeaponSlotsCopy()) {
+                if (!JAOOptimizer.mountable(s)) continue;
+                int sz = s.getSlotSize().ordinal();
+                float w = sz == 0 ? 1f : sz == 1 ? 2f : 4f;
+                all += w;
+                if (v.getWeaponId(s.getId()) == null) empty += w;
+            }
+            int bays = v.getHullSpec().getFighterBays();
+            for (int b = 0; b < bays; b++) {
+                all += 4f;
+                String id = v.getWingId(b);
+                if (id == null || id.isEmpty()) empty += 4f;
+            }
+        } catch (Throwable t) {
+            return 0f;
+        }
+        return all <= 0f ? 0f : empty / all;
     }
 
     private JAOFleetMix mixWithout(ShipPlan except) {

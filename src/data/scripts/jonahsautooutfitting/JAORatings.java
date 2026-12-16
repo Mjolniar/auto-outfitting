@@ -108,6 +108,7 @@ public class JAORatings {
         w.fragment = spec.hasTag("fragment");
         try { if (spec.getTags() != null && !spec.getTags().isEmpty()) w.tags = new java.util.HashSet<>(spec.getTags()); } catch (Throwable ignored) { }
         w.range = spec.getMaxRange();
+        w.noClassMods = spec.getType() == WeaponType.COMPOSITE;
         w.pd = spec.getAIHints().contains(AIHints.PD);
         w.pdOnly = spec.getAIHints().contains(AIHints.PD_ONLY);
         w.pdAlso = spec.getAIHints().contains(AIHints.PD_ALSO);
@@ -122,6 +123,7 @@ public class JAORatings {
             try {
                 com.fs.starfarer.api.loading.ProjectileWeaponSpecAPI ps = (com.fs.starfarer.api.loading.ProjectileWeaponSpecAPI) spec;
                 w.cycle = Math.max(0f, ps.getChargeTime()) + Math.max(0f, ps.getRefireDelay()) + Math.max(0, ps.getBurstSize() - 1) * Math.max(0f, ps.getBurstDelay());
+                w.shots = ps.getBurstSize();
             } catch (Throwable ignored) { }
         }
         Object proj = spec.getProjectileSpec();
@@ -266,6 +268,7 @@ public class JAORatings {
         w.fleetMax = Math.max(0f, num(row, "fleetMax"));
         // 0.5.50: the weapon's script fixes its charge count (RAT's Hyperspatial Javelin 5, Dart 6)
         w.fixedAmmo = "TRUE".equalsIgnoreCase(row.optString("fixedAmmo", "").trim());
+        w.phaseOnlyRegen = "TRUE".equalsIgnoreCase(row.optString("phaseOnlyRegen", "").trim());
         // 0.5.66: the script splits each shot into this many pellets (Navarchy of Tania's Nidhogg 15, Garra 5): armor sees
         // the pellet, the damage per second stays the same
         float pellets = num(row, "pellets");

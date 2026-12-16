@@ -1204,14 +1204,17 @@ long s0 = System.nanoTime();
 
     /**
      * 0.5.97: the hull or the variant carries the game's no_autofit tag (Project Arondight, ED Shipyards, Khe's Tech,
-     * the Omega hulls). The game's fleet autofit leaves these alone, and Optimize fleet does too; the Autofit button
-     * still works on them.
+     * the Omega hulls). 0.5.136 (user 12/15: three owned ships got no fits and no s-mods): the game reads that tag only
+     * when it fits NPC fleets, so an owned ship is fitted unless keepHull says its slots aren't for the player. A hired ship
+     * (Nexerelin mercenaries) is left alone: it goes with its weapons when the contract ends.
      */
     static boolean noAutofit(FleetMemberAPI m) {
         try {
+            if (hired(m)) return true;
             String t = com.fs.starfarer.api.impl.campaign.ids.Tags.TAG_NO_AUTOFIT;
             if (m != null && fitAnyway(m.getHullSpec())) return false;
-            return m != null && ((m.getHullSpec() != null && m.getHullSpec().hasTag(t)) || (m.getVariant() != null && m.getVariant().hasTag(t)));
+            return m != null && ((m.getHullSpec() != null && m.getHullSpec().hasTag(t)) || (m.getVariant() != null && m.getVariant().hasTag(t)))
+                    && keepHull(m.getHullSpec());
         } catch (Throwable t) {
             return false;
         }
@@ -1225,10 +1228,37 @@ long s0 = System.nanoTime();
         try {
             String t = com.fs.starfarer.api.impl.campaign.ids.Tags.TAG_NO_AUTOFIT;
             if (v != null && fitAnyway(v.getHullSpec())) return false;
-            return v != null && ((v.getHullSpec() != null && v.getHullSpec().hasTag(t)) || v.hasTag(t));
+            return v != null && ((v.getHullSpec() != null && v.getHullSpec().hasTag(t)) || v.hasTag(t)) && keepHull(v.getHullSpec());
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** 0.5.136: a ship hired through a Nexerelin mercenary contract (its buff id). */
+    static boolean hired(FleetMemberAPI m) {
+        try {
+            return m != null && m.getBuffManager() != null && m.getBuffManager().getBuff("nex_mercBuff") != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * 0.5.136: a no_autofit hull that stays as it is: a jao_rules keep_fit row, no ordnance points of its own (script ships
+     * and modules) or 1000 and more (combat spawns), or no open mount and no bay.
+     */
+    static boolean keepHull(ShipHullSpecAPI h) {
+        if (h == null) return true;
+        int mounts = 0;
+        for (WeaponSlotAPI s : h.getAllWeaponSlotsCopy()) if (mountable(s)) mounts++;
+        return keepHull(JAORatings.rules(), h.getOrdnancePoints(null), mounts, h.getFighterBays(), h.getHullId(), h.getBaseHullId(), h.getDParentHullId());
+    }
+
+    /** The test above on plain numbers, for the offline checks. */
+    static boolean keepHull(List<String[]> rules, int op, int mounts, int bays, String... ids) {
+        if (op <= 0 || op >= 1000 || (mounts <= 0 && bays <= 0)) return true;
+        for (String[] r : rules) if (r[0].equals("keep_fit")) for (String id : ids) if (id != null && JAORatings.glob(r[1], id)) return true;
+        return false;
     }
 
     /**
@@ -1986,8 +2016,10 @@ long s0 = System.nanoTime();
         boolean phase = JAOShip.phaseCloak(hull);
         // bays with built-in wings aren't a carrier's choice (0.5.45, build audit: Venture, Apex)
         int bays = hull.getFighterBays() - (hull.getBuiltInWings() == null ? 0 : hull.getBuiltInWings().size());
-        return JAORole.detect(hull.getDesignation(), size, phase, Math.max(0, bays), op > 0 ? slots / op : 1f,
-                slots > 0f ? missile / slots : 0f, hull.isCivilianNonCarrier(), hull.getShipSystemId(), speedRatio(hull, size));
+        JAORole r = JAORole.detect(hull.getDesignation(), size, phase, Math.max(0, bays), op > 0 ? slots / op : 1f,
+                slots > 0f ? missile / slots : 0f, civilian(hull) && hull.isCivilianNonCarrier(), hull.getShipSystemId(), speedRatio(hull, size));
+        java.util.EnumSet<ShipHullSpecAPI.ShipTypeHints> hints = hull.getHints();
+        return hints == null ? r : JAORole.byHints(r, hints.contains(ShipHullSpecAPI.ShipTypeHints.CARRIER), hints.contains(ShipHullSpecAPI.ShipTypeHints.COMBAT));
     }
 
     /** The hull's max speed against the median of the loaded combat hulls of its size (0.5.59); 1 when unknown. */

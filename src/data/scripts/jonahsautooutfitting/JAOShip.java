@@ -377,6 +377,15 @@ final class JAOShip implements JAOSearch.World {
         } catch (Throwable ignored) { }
         s.cap = st.getFluxCapacity().getModifiedValue();
         s.diss = st.getFluxDissipation().getModifiedValue();
+        // 0.5.136: vents and capacitors take the stats' multipliers too
+        s.ventScale = JAOModel.clamp(st.getFluxDissipation().getMult(), 0f, 20f);
+        s.capScale = JAOModel.clamp(st.getFluxCapacity().getMult(), 0f, 20f);
+        // 0.5.136: damage taken by type on every layer (Solar Shielding: energy x0.9)
+        float[] allType = {1f, 1f, 1f, 1f};
+        allType[JAOModel.KIN] = st.getKineticDamageTakenMult().getModifiedValue();
+        allType[JAOModel.HE] = st.getHighExplosiveDamageTakenMult().getModifiedValue();
+        allType[JAOModel.FRAG] = st.getFragmentationDamageTakenMult().getModifiedValue();
+        allType[JAOModel.EN] = st.getEnergyDamageTakenMult().getModifiedValue();
         ShieldType type = hull.getShieldType();
         s.phase = phaseCloak(hull);
         s.shield = (type == ShieldType.FRONT || type == ShieldType.OMNI) && hull.getShieldSpec() != null && !work.hasHullMod(HullMods.SHIELD_SHUNT) && !ruleOn("no_shield");
@@ -393,7 +402,11 @@ final class JAOShip implements JAOSearch.World {
             byType[JAOModel.HE] = st.getHighExplosiveShieldDamageTakenMult().getModifiedValue();
             byType[JAOModel.FRAG] = st.getFragmentationShieldDamageTakenMult().getModifiedValue();
             byType[JAOModel.EN] = st.getEnergyShieldDamageTakenMult().getModifiedValue();
+            for (int i = 0; i < 4; i++) byType[i] *= allType[i];
             s.shieldTaken *= JAOModel.shieldTypeFactor(byType);
+            // 0.5.136: the share of shield flux that comes in soft (Stabilized Shields' s-mod, RAT Soft Shields); half of it is
+            // dissipated in the fight (judgment)
+            try { s.shieldTaken *= 1f - SOFT_VALUE * JAOModel.clamp(st.getShieldSoftFluxConversion().getModifiedValue(), 0f, 1f); } catch (Throwable ignored) { }
             s.upkeep = hull.getShieldSpec().getUpkeepCost() * st.getShieldUpkeepMult().getModifiedValue();
             s.arc = st.getShieldArcBonus().computeEffective(hull.getShieldSpec().getArc());
         } else if (type == ShieldType.NONE && work.hasHullMod("frontshield") && !ruleOn("no_shield")) {
@@ -413,6 +426,7 @@ final class JAOShip implements JAOSearch.World {
             float tm = st.getTimeMult().getModifiedValue();
             if (tm > 0.2f && Math.abs(tm - 1f) > 0.001f) {
                 s.diss *= tm;
+                s.ventScale *= tm;
                 s.speed *= tm;
             }
         } catch (Throwable ignored) { }
@@ -459,6 +473,17 @@ final class JAOShip implements JAOSearch.World {
         s.pdDmg = st.getDamageToMissiles().getModifiedValue();
         s.armorTaken = st.getArmorDamageTakenMult().getModifiedValue();
         s.hullTaken = st.getHullDamageTakenMult().getModifiedValue();
+        float[] hullType = JAOModel.hullTypeFactors(allType);
+        s.armorTaken *= hullType[0];
+        s.hullTaken *= hullType[1];
+        // 0.5.136: hit strength, repair time, least armor, hull repair in combat (hulls and hullmods without a hull_regen row)
+        try {
+            s.hitMult = JAOModel.clamp(st.getHitStrengthBonus().computeEffective(1f), 0.1f, 5f);
+            s.repairTime = (float) Math.sqrt(mult(st.getCombatWeaponRepairTimeMult().getModifiedValue()) * mult(st.getCombatEngineRepairTimeMult().getModifiedValue()));
+            s.minArmor = JAOModel.clamp(st.getMinArmorFraction().getModifiedValue(), 0f, 1f);
+            float rate = st.getHullCombatRepairRatePercentPerSecond().getModifiedValue() / 100f * s.hull, most = st.getMaxCombatHullRepairFraction().getModifiedValue() * s.hull;
+            if (rate > 0f && most > 0f && !ruleOn("hull_regen")) { s.hullRegen += rate; s.hullRegenCap += most; }
+        } catch (Throwable ignored) { }
         // listener hullmods the scratch member can't see (research hullmods report 1; jao_hullmods.csv "listener")
         if (work.hasHullMod("ballistic_rangefinder")) {
             s.bfSmall = largeBallistic ? 200f : 100f;
@@ -488,7 +513,12 @@ final class JAOShip implements JAOSearch.World {
         if (work.hasHullMod("phase_anchor") && s.phase) s.extra += JAOModel.phaseAnchorExtra(phaseAnchorMult());
         // Adaptive Phase Coils (0.98a): a phased ship keeps its speed to 50% more hard flux, so it can phase in, fire and
         // get out; experts take it or Phase Anchor on every phase ship (research meta_report 5, builds_update_1106)
-        if (work.hasHullMod("adaptive_coils") && s.phase) s.extra += ADAPTIVE_COILS;
+        // 0.5.136: by the stat, so other mods' phase coils count (Ancient Phase Coils, Phase Coil Extension, Serenity)
+        if (s.phase) {
+            float coils = 0f;
+            try { coils = st.getDynamic().getMod("phase_cloak_flux_level_for_min_speed_mod").computeEffective(100f) - 100f; } catch (Throwable ignored) { }
+            if (coils > 0f) s.extra += ADAPTIVE_COILS * Math.min(2f, coils / 50f);
+        }
         // Shield Conversion - Omni on slow low-tech front-shield hulls (0.5.12; research builds_update_1106 2.5, several
         // sources incl. Grievous69's 0.98 guide): the AI swings the omni shield onto torpedoes and big shells and lets the
         // armor take small arms. AI behaviour the stats can't show (they only see the arc -30%), so a flat bonus
@@ -715,6 +745,9 @@ final class JAOShip implements JAOSearch.World {
     }
 
     /** Share of a system cycle spent active in the stock numbers (Accelerated Ammo Feeder: 5 s in about 17). */
+    /** What a share of soft flux in place of hard shield flux is worth (0.5.136, judgment). */
+    static final float SOFT_VALUE = 0.5f;
+
     static final float SYSTEM_ACTIVE = 0.3f;
 
     /**
@@ -1360,7 +1393,10 @@ final class JAOShip implements JAOSearch.World {
             // 0.5.102 (audit: Rolling Nines overload x1.9, Prismatic Shield HE and fragmentation x2 on shields)
             "overload time", "max CR", "kinetic shield damage taken", "HE shield damage taken", "fragmentation shield damage taken",
             "energy shield damage taken", "weapon malfunctions", "engine malfunctions", "critical malfunctions", "shield malfunctions",
-            "shield turn rate", "shield unfold rate", "zero-flux boost"};
+            "shield turn rate", "shield unfold rate", "zero-flux boost",
+            // 0.5.136 (review 12/16)
+            "hit strength", "kinetic damage taken", "HE damage taken", "fragmentation damage taken", "energy damage taken",
+            "weapon repair time", "engine repair time"};
 
     /**
      * Crew salary multiplier and Safety Overrides' extra crew losses (0.98.5a stats ship_crew_salary_mult and
@@ -1429,7 +1465,9 @@ final class JAOShip implements JAOSearch.World {
                 st.getFluxCapacity().getModifiedValue(), st.getFluxDissipation().getModifiedValue(),
                 st.getMaxSpeed().getModifiedValue(), st.getAcceleration().getModifiedValue(), st.getMaxTurnRate().getModifiedValue(),
                 st.getBallisticWeaponRangeBonus().computeEffective(1000f), st.getEnergyWeaponRangeBonus().computeEffective(1000f),
-                st.getMissileWeaponRangeBonus().computeEffective(1000f) * missileSpeed(st), st.getBeamWeaponRangeBonus().computeEffective(1000f),
+                st.getMissileWeaponRangeBonus().computeEffective(1000f) * missileSpeed(st),
+                // 0.5.136: beams are energy weapons: a hullmod that takes back its own energy range bonus from them costs nothing
+                st.getEnergyWeaponRangeBonus().computeEffective(1000f) + st.getBeamWeaponRangeBonus().computeEffective(1000f) - 1000f,
                 st.getWeaponRangeThreshold().getModifiedValue() > 0f ? -1f : 0f,
                 -st.getShieldAbsorptionMult().getModifiedValue(), -st.getShieldUpkeepMult().getModifiedValue(), st.getShieldArcBonus().computeEffective(arc),
                 -st.getShieldDamageTakenMult().getModifiedValue(), -st.getArmorDamageTakenMult().getModifiedValue(), -st.getHullDamageTakenMult().getModifiedValue(),
@@ -1453,7 +1491,11 @@ final class JAOShip implements JAOSearch.World {
                 -st.getWeaponMalfunctionChance().getModifiedValue(), -st.getEngineMalfunctionChance().getModifiedValue(),
                 -st.getCriticalMalfunctionChance().getModifiedValue(), -st.getShieldMalfunctionChance().getModifiedValue(),
                 st.getShieldTurnRateMult().getModifiedValue(), st.getShieldUnfoldRateMult().getModifiedValue(),
-                st.getZeroFluxSpeedBoost().getModifiedValue()};
+                st.getZeroFluxSpeedBoost().getModifiedValue(),
+                st.getHitStrengthBonus().computeEffective(1f),
+                -st.getKineticDamageTakenMult().getModifiedValue(), -st.getHighExplosiveDamageTakenMult().getModifiedValue(),
+                -st.getFragmentationDamageTakenMult().getModifiedValue(), -st.getEnergyDamageTakenMult().getModifiedValue(),
+                -st.getCombatWeaponRepairTimeMult().getModifiedValue(), -st.getCombatEngineRepairTimeMult().getModifiedValue()};
     }
 
     /**
@@ -1513,7 +1555,8 @@ final class JAOShip implements JAOSearch.World {
     /** The first stat mod makes worse (by more than 0.5%), or null when it only helps. */
     String drawback(String mod, Set<String> mods) {
         if (KNOWN_DRAWBACKS.containsKey(mod)) return KNOWN_DRAWBACKS.get(mod);
-        // drawbacks only combat shows (0.5.49, jao_rules drawback)
+        // drawbacks only combat shows (0.5.49, jao_rules drawback); 0.5.136: drawback_normal rows go away as an s-mod
+        for (String[] r : JAORatings.rulesOf("drawback_normal")) if (r[1].equals(mod)) return r[2].isEmpty() ? "combat drawback" : r[2];
         for (String[] r : JAORatings.rulesOf("drawback")) if (r[1].equals(mod)) return r[2].isEmpty() ? "combat drawback" : r[2];
         try {
             setMods(mods);

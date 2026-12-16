@@ -155,7 +155,7 @@ final class JAOAugments {
         boolean destroys = JAOEsr.removalDestroys();
         for (JAOFleetPlan.ShipPlan s : fleet.ships) {
             FleetMemberAPI m = s.member;
-            if (s.civilian || s.locked || m == null || m.isFighterWing() || m.isMothballed()) continue;
+            if (s.civilian || s.locked || s.hired || m == null || m.isFighterWing() || m.isMothballed()) continue;
             int n = JAOEsr.slots(m.getHullSpec().getHullSize());
             Set<String> has = new LinkedHashSet<>(JAOEsr.installed(m));
             if (n <= 0 && has.isEmpty()) continue;
