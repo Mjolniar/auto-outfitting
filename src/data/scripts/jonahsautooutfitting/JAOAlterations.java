@@ -36,7 +36,7 @@ final class JAOAlterations {
     /** Sector persistent data key of the "Place alterations" box (per save; on by default). */
     static final String PLACE = "jao_placeAlterations";
     /** An alteration already on a ship counts this much more there. */
-    static final float STAY = 0.05f;
+    static final float STAY = 0.1f;
     /** The least share of a ship's build score an alteration must add. */
     static final float MIN_GAIN = 0.004f;
     /** Deployment point changes count this much while the warships all fit in one deployment, and in full beyond it. */
@@ -163,7 +163,37 @@ final class JAOAlterations {
         value = new float[nt][n]; saved = new float[nt][n]; burn = new int[nt][n]; fits = new boolean[nt][n];
         base = new float[n]; baseDp = new float[n]; baseCost = new float[n]; baseBurn = new int[n];
         done = n == 0 || nt == 0;
+        if (!done && JAOSettled.same(JAOSettled.ALTERATIONS, state())) {
+            done = true;
+            for (String t : types) {
+                int free = pool.get(t);
+                for (String on : now) if (t.equals(on)) free--;
+                if (free > 0) unused.add((free > 1 ? free + " " : "") + JAOSMods.name(t));
+            }
+            Global.getLogger(JAOAlterations.class).info("Auto Outfitting: alteration placement: the same ships and alterations as after the last Apply; nothing moves");
+        }
     }
+
+    /** The ships and alterations of this placement as they are now. */
+    private String state() {
+        List<String> l = new ArrayList<>();
+        Map<String, Integer> all = new TreeMap<>();
+        for (FleetMemberAPI m : JAOSettled.inFleet(ships)) {
+            String has = on(m.getVariant());
+            if (has != null) all.merge(has, 1, Integer::sum);
+            l.add(JAOSettled.ship(m, has + (civilian.get(ships.indexOf(m)) ? " civilian" : "")));
+        }
+        for (HullModSpecAPI h : Global.getSettings().getAllHullModSpecs()) {
+            if (!h.hasTag(TAG) || JAORatings.ruleMatches("alteration_manual", h.getId())) continue;
+            int c = count(cargo, h.getId()) + count(storage, h.getId());
+            if (c > 0) all.merge(h.getId(), c, Integer::sum);
+        }
+        l.add("items " + all);
+        return JAOSettled.state(l);
+    }
+
+    /** After Apply: the next run moves nothing while this stays the same. */
+    void settle() { JAOSettled.keep(JAOSettled.ALTERATIONS, state()); }
 
     /** True when there are alterations to place. */
     boolean any() { return !types.isEmpty(); }
@@ -306,7 +336,8 @@ final class JAOAlterations {
                 + (unused.isEmpty() ? "" : "; not placed: " + String.join(", ", unused)));
     }
 
-    /** One value table's placements on the free ships (JAOAugments.assign, one slot a ship); staying put counts STAY more. */
+    /** One value table's placements on the free ships (JAOAugments.assign, one slot a ship); staying put counts STAY more.
+     *  0.5.137: searched from where they are as well; that result stands unless the other one is better. */
     private void give(float[][] v, int[] avail, int[] place, int[] left) {
         int n = ships.size(), nt = types.size();
         float[][] x = new float[nt][n];
@@ -316,7 +347,24 @@ final class JAOAlterations {
             has.add(new HashSet<>());
             for (int t = 0; t < nt; t++) x[t][s] = !fits[t][s] ? 0f : v[t][s] > 0f && types.get(t).equals(now.get(s)) ? v[t][s] * (1f + STAY) : v[t][s];
         }
-        for (int[] p : JAOAugments.assign(x, avail, left, has)) place[p[1]] = p[0];
+        List<int[]> start = new ArrayList<>();
+        for (int s = 0; s < n; s++) if (left[s] > 0 && types.contains(now.get(s))) start.add(new int[]{types.indexOf(now.get(s)), s});
+        int[] avail2 = avail.clone(), left2 = left.clone();
+        List<Set<Integer>> has2 = new ArrayList<>();
+        for (int s = 0; s < n; s++) has2.add(new HashSet<>());
+        List<int[]> fresh = JAOAugments.assign(x, avail, left, has), kept = JAOAugments.assign(x, avail2, left2, has2, start);
+        if (total(x, kept) >= total(x, fresh) * 0.9999f - 1e-6f) {
+            fresh = kept;
+            System.arraycopy(avail2, 0, avail, 0, avail.length);
+            System.arraycopy(left2, 0, left, 0, left.length);
+        }
+        for (int[] p : fresh) place[p[1]] = p[0];
+    }
+
+    private static float total(float[][] v, List<int[]> placed) {
+        float sum = 0f;
+        for (int[] p : placed) sum += v[p[0]][p[1]];
+        return sum;
     }
 
     /** Nothing moves (the placement failed). */

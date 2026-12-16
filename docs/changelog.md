@@ -1,5 +1,19 @@
 # Patch notes
 
+## 0.5.137 - 2026-12-16
+
+- Optimize fleet: Added AI core placement. Cores in cargo, in this market's storage and on automated ships go where they add the most to the fleet's build score for the ships' deployment points.
+- AI cores: Cores from other mods are included. Each one counts with its own skills, personality and automated ship points.
+- AI cores: The automated ship point limit is read from the game when the plan starts, with changes from other mods such as Easy Sector. The plan goes over the limit only when the cores are worth more than the combat readiness every automated ship loses.
+- AI cores: Ships that need no Automated Ships skill use no points and lose no readiness.
+- AI cores: Added points and placement rules for cores from Crab Shack, Emergent Threats: IX Revival, Knights of Ludd, Nightcross Armory, Secrets of the Frontier and Ship Mastery System.
+- AI cores: Integrated cores, cores on locked or hired ships, Sierra and cores that come with a hullmod stay where they are.
+- AI cores: "Place AI cores" in the Optimize fleet panel turns placement on or off for the save. On by default. The panel lists every change, the points before and after, the limit and the cores left over.
+- Random Assortment of Things: Officer placement includes automated ships with a crew conversion.
+- Optimize fleet: Officers, AI cores and alterations stay where they are when the plan runs again on an unchanged fleet. A change of ships, s-mods, officers, skills, cores or alteration items opens the placement again.
+- Optimize fleet: Officers and alterations move only for a larger gain. Officers: 8 percent, was 3. Alterations: 10 percent, was 5.
+- Optimize fleet: Upgrade levels and hull quality are bought one at a time across frames, and each ship is refreshed once after its purchases. The panel shows the count.
+
 ## 0.5.136 - 2026-12-16
 
 - Build score: Vents and capacitors count the ship's flux multipliers (Safety Overrides, Militarized Subsystems, XIV hulls, Faulty Power Grid, timeflow).

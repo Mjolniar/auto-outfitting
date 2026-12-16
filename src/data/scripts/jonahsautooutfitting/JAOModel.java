@@ -532,6 +532,8 @@ final class JAOModel {
          * (Degraded Life Support, Faulty Automated Systems and Increased Maintenance take 5 points each).
          */
         float maxCr = CR_BASE;
+        /** 0.5.137: maxCr before it is held to 0 to 1, and the share of it the Automated Ships skill gives now (NaN: the skill doesn't touch the ship). */
+        float rawCr = CR_BASE, autoCr = Float.NaN;
         /** CR one deployment spends (0-1; 0 = only the first deployment counts). */
         float deployCr;
         /**
@@ -655,7 +657,7 @@ final class JAOModel {
             s.bfMedium = bfMedium; s.bfCap = bfCap; s.hsa = hsa; s.extra = extra; s.personality = personality;
             s.interferenceMult = interferenceMult; s.noVent = noVent; s.dash = dash; s.sysSpeed = sysSpeed; s.guidance = guidance; s.ammoSmallMis = ammoSmallMis; s.shieldAgility = shieldAgility;
             s.noAutoEscort = noAutoEscort; s.valkRange = valkRange; s.fluxSoft = fluxSoft; s.fluxLimit = fluxLimit;
-            s.turnRate = turnRate; s.baseTurn = baseTurn; s.baseCap = baseCap; s.plagueMult = plagueMult; s.maxCr = maxCr; s.deployCr = deployCr; s.deck = deck; s.dta = dta;
+            s.turnRate = turnRate; s.baseTurn = baseTurn; s.baseCap = baseCap; s.plagueMult = plagueMult; s.maxCr = maxCr; s.rawCr = rawCr; s.autoCr = autoCr; s.deployCr = deployCr; s.deck = deck; s.dta = dta;
             s.malfAt = malfAt; s.critAt = critAt; s.degradeAt = degradeAt;
             s.turnMult = turnMult; s.beamTurnMult = beamTurnMult; s.recoilMult = recoilMult; s.malfunction = malfunction;
             s.ammoBal = ammoBal; s.ammoEn = ammoEn; s.regenBal = regenBal; s.regenEn = regenEn; s.empTaken = empTaken; s.ventRate = ventRate;

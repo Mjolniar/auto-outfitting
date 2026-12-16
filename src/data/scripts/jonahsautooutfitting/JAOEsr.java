@@ -162,6 +162,12 @@ final class JAOEsr {
     }
 
     /** ESR's own hullmod and owner tag on the ship's current variant (HullmodSync.sync). */
+    /** ESR's hullmod and the ship's stats again, after its purchases. */
+    static void refresh(FleetMemberAPI m) {
+        sync(m);
+        try { m.updateStats(); } catch (Throwable t) { Global.getLogger(JAOEsr.class).warn("Auto Outfitting: " + m.getShipName() + "'s stats couldn't be refreshed after its upgrades", t); }
+    }
+
     static void sync(FleetMemberAPI m) {
         try { sync.invoke(m); }
         catch (Throwable t) { Global.getLogger(JAOEsr.class).warn("Auto Outfitting: Extra System Reloaded didn't sync " + m.getShipName(), t); }
@@ -376,9 +382,6 @@ final class JAOEsr {
             paid = value;
             dataSetQuality.invoke(d, to);
             dataAddInvested.invoke(d, value);
-            try { sync.invoke(m); m.updateStats(); } catch (Throwable t) {
-                Global.getLogger(JAOEsr.class).warn("Auto Outfitting: " + m.getShipName() + " took a hull quality step but its refresh failed; ESR syncs it again", t);
-            }
             return value;
         } catch (Throwable t) {
             // 0.5.131: a failure after the payment says what was paid, and the caller counts it as spent
@@ -430,8 +433,8 @@ final class JAOEsr {
 
     /**
      * Buys one level the way ESR's bay does: pays the bill (credits, or commodities from cargo then storage with the
-     * materials method), then records the level, what was paid and the investment, and syncs ESR's hullmod. Returns the
-     * bill's value, or -1 when nothing was paid (the level is unchanged then).
+     * materials method), then records the level, what was paid and the investment. The caller refreshes the ship once its
+     * last purchase is made (0.5.137). Returns the bill's value, or -1 when nothing was paid (the level is unchanged then).
      */
     static float buyLevel(FleetMemberAPI m, String id, Object bill, CargoAPI cargo, CargoAPI storage) {
         float paid = -1f;
@@ -448,9 +451,6 @@ final class JAOEsr {
             dataSetLevel.invoke(d, u, level + 1);
             dataSetPaid.invoke(d, u, (float) dataGetPaid.invoke(d, u) + value);
             dataAddInvested.invoke(d, value);
-            try { sync.invoke(m); m.updateStats(); } catch (Throwable t) {
-                Global.getLogger(JAOEsr.class).warn("Auto Outfitting: " + m.getShipName() + " took " + id + " level " + (level + 1) + " but its refresh failed; ESR syncs it again", t);
-            }
             return value;
         } catch (Throwable t) {
             if (paid >= 0f) {

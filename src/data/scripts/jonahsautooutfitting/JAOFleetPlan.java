@@ -993,6 +993,25 @@ final class JAOFleetPlan {
         return new JAOOptimizer(plugin, variantOf.apply(m).clone(), d, JAOSettings.style, false, true).scoreAsIs();
     }
 
+    /** A build score and the ship it was read from (0.5.137). */
+    static final class CoreScore {
+        final float score;
+        final JAOModel.Ship ship;
+
+        CoreScore(float score, JAOModel.Ship ship) { this.score = score; this.ship = ship; }
+    }
+
+    /** scoreWithCaptain with the scored ship, for AI core placement (0.5.137). */
+    CoreScore scoreWithCore(FleetMemberAPI m, com.fs.starfarer.api.characters.PersonAPI c) {
+        PlanDelegate d = delegate(m, new ArrayList<>());
+        d.captainSet = true;
+        d.captain = c;
+        JAOOptimizer o = new JAOOptimizer(plugin, variantOf.apply(m).clone(), d, JAOSettings.style, false, true);
+        o.keepScored = true;
+        float score = o.scoreAsIs();
+        return new CoreScore(score, o.scored);
+    }
+
     /**
      * Whether every entry in used is in stock once the units in back are returned (0.5.60: an old plan whose items a
      * failed ship kept isn't taken again).

@@ -536,6 +536,8 @@ final class JAOShip implements JAOSearch.World {
         // d-mods and the rest the live stats above don't carry (0.5.10, the user 11/06: build against every ship's
         // d-mods): max CR, the carrier deck, turret turning and spread, malfunctions
         s.maxCr = maxCr(st.getMaxCombatReadiness());
+        s.rawCr = rawCr(st.getMaxCombatReadiness());
+        s.autoCr = autoCr(st.getMaxCombatReadiness());
         float[] crLines = crThresholds(st);
         s.malfAt = crLines[0]; s.critAt = crLines[1]; s.degradeAt = crLines[2];
         // Escort Package built in: shield (0.98.5a also armor) damage taken cut near a bigger friendly ship, a combat
@@ -633,14 +635,23 @@ final class JAOShip implements JAOSearch.World {
      * without the crew shortfall (the scratch member has no crew) and without Seeker's plague debuff (the score prices
      * the plague from the weapons it fits).
      */
-    static float maxCr(MutableStat m) {
+    static float maxCr(MutableStat m) { return JAOModel.clamp(rawCr(m), 0f, 1f); }
+
+    /** 0.5.137: what the Automated Ships skill adds to max CR now (0 to 1); NaN when the stat carries no such bonus. */
+    static float autoCr(MutableStat m) {
+        for (Map.Entry<String, MutableStat.StatMod> e : m.getFlatMods().entrySet())
+            if (e.getKey() != null && e.getKey().startsWith("automated_ships_") && e.getValue() != null) return e.getValue().getValue();
+        return Float.NaN;
+    }
+
+    static float rawCr(MutableStat m) {
         float flat = 0f;
         for (Map.Entry<String, MutableStat.StatMod> e : m.getFlatMods().entrySet()) {
             String k = e.getKey();
             if (k == null || CR_SKIP.contains(k) || e.getValue() == null) continue;
             flat += e.getValue().getValue();
         }
-        return JAOModel.clamp((m.getBaseValue() + JAOModel.CR_BASE + flat) * m.getMult(), 0f, 1f);
+        return (m.getBaseValue() + JAOModel.CR_BASE + flat) * m.getMult();
     }
 
     private static final Set<String> CR_SKIP = new java.util.HashSet<>(java.util.Arrays.asList(

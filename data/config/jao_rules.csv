@@ -15,6 +15,11 @@ kind,id,value,note
 #       role (hull id or pattern -> Skirmisher, Flanker, Brawler, Line, Anchor, Carrier, Battle carrier, Support, Phase, Missile boat, Civilian)
 #       never_smod (hullmod id or pattern the mod never builds in as an s-mod; the player still can),
 #       drones_only (hullmod id -> when built in, its ship flies only uncrewed wings; value: exemptions split by ;, hullmod ids or $sector memory flags)
+#       core_unique (AI core commodity id: one person in the whole game), core_manual (AI core the placement leaves alone),
+#       core_ships, core_points, core_skill (AI core id or pattern, for core_skill a skill id -> condition=number split by ;, the first one the ship meets;
+#                  conditions: *, hull size, BAYS, manufacturer, hull id, hullmod or hull tag. core_ships: 1 = goes on it; core_points: the points multiplier there,
+#                  0 = no points and no penalty; core_skill: percent the skill adds in battle that the ship's stats don't show),
+#       crewed_conversion (hullmod that lets officers captain an automated ship: officers are placed on it, AI cores aren't)
 #       fit_anyway (hull id or pattern: fitted by Optimize fleet and as a module although the hull or the variant carries the game's no_autofit tag)
 skip_slots,odyssey_ix,WS TORP,ET-IX: code-placed torpedo (slot is BUILT_IN; guard only)
 skip_slots,paragon_ix_elite,WS TORP;WS 001;WS 002,ET-IX: torpedo slot; WS 001/002 cleared on every refit by ix_missile_autoforge
@@ -641,3 +646,38 @@ warship,jdp_atlas,,"JaydeePiracy Atlas: designation Bombardment Superfreighter, 
 warship,CFT_knarr,,"Carter's Freetraders Knarr: CIVILIAN and COMBAT hints, 260 OP, large and 6 medium energy mounts; isCivilianNonCarrier wins over the COMBAT hint"
 warship,CFT_collier,,"Carter's Freetraders Collier: CIVILIAN and COMBAT hints; as CFT_knarr"
 warship,CFT_carrack,,"Carter's Freetraders Carrack: designation Combat Hauler, CIVILIAN and FREIGHTER hints, 140 OP, 10 mounts"
+# 0.5.137: AI core placement (plans/2026-12-16-ao-ai-cores/cores.md)
+core_unique,jdp_omega_core,,JaydeePiracy: one person; making it again resets the one on a ship
+core_unique,rat_neuro_core,,RAT: the person in sector memory
+core_unique,na_core_teto,,Nightcross: Teto
+core_unique,sotf_ichip_*,,SotF: Dustkeeper warmind chips
+core_unique,cs_core_ouroboros,,Crab Shack: grows with the cores fed to it
+core_manual,sotf_sierracore_officer,,SotF: Sierra goes where the player puts her
+core_manual,tahlan_neurallink,,Tahlan: puts the player on the ship
+core_manual,cs_playercore,,Crab Shack: puts the player on the ship
+core_manual,ix_command_core,,IX: comes with Panoptic Interface Command and goes with it
+core_manual,xo_synthesis_core,,ET: only with the Adaptive Tactical Core and its Command Subroutine
+core_points,ix_panopticon_*,ix_panoptic_automated=2,IX: Panopticon cores on Panoptic ships
+core_points,zea_dusk_boss_core,Dusk=2.5;*=4,Knights of Ludd: less on the core's own ships
+core_points,zea_dawn_boss_core,Dawntide=2.5;*=4,Knights of Ludd
+core_points,zea_elysia_boss_core,Elysia=2.5;*=4,Knights of Ludd
+core_points,na_*,na_fulldive=0,Nightcross: no penalty and no points with Project: GHOST
+core_points,cs_core_onslaught,*onslaught*=2;dunscaith*=2;incandescent*=2;karkinos*=2;reisen*=2;asciislaught*=2;houndslaught*=2;overslaught*=2;intrepid*=2;*=4,Crab Shack: less on Onslaught types
+core_skill,rat_core_seraph,CAPITAL_SHIP=0;*=12,RAT: heals from damage dealt and up to 25% more damage; nothing on capitals
+core_skill,rat_core_primordial,*=12,RAT: 10% damage and speed a kill for a while
+core_skill,tahlan_daemonicCorruption,FRIGATE=6;DESTROYER=4;CRUISER=2,Tahlan: more damage to bigger ships
+core_skill,cs_absolution,*=20,Crab Shack: 15% more damage dealt and 10% less taken
+core_skill,cs_eternalVigil,*=18,Crab Shack: less damage taken with enemies near; repairs hull
+core_skill,sotf_cyberwarfare,*=10,SotF: hacks ships and fighters near it
+core_skill,zea_dawn_boss_core_skill,*=12,Knights of Ludd: shield drones and an emergency damper
+core_skill,zea_elysia_boss_core_skill,BAYS=12,Knights of Ludd: one more craft a wing and 15% damage
+core_skill,sms_shared_knowledge,*=5,Ship Mastery System: fire rate from ships near it
+core_skill,sms_crystalline_knowledge,*=12,Ship Mastery System: up to 25% less damage taken
+core_skill,sms_warped_knowledge,*=12,Ship Mastery System: up to 25% more damage dealt
+core_skill,sms_amorphous_knowledge,*=30,Ship Mastery System: the three knowledge skills together
+core_skill,sms_dimensional_tether,*=8,Ship Mastery System: leaves the battle before it's lost and repairs
+crewed_conversion,rat_abyssal_conversion,,RAT: crew conversions put a bridge in automated hulls
+crewed_conversion,rat_chronos_conversion,,RAT
+crewed_conversion,rat_cosmos_conversion,,RAT
+crewed_conversion,rat_seraph_conversion,,RAT
+crewed_conversion,rat_primordial_conversion,,RAT

@@ -229,9 +229,19 @@ final class JAOAugments {
      * swaps of two placements' types, moves to a free slot and trades for an unplaced type while they gain. Returns
      * {type, ship} pairs; avail, left and has are updated.
      */
-    static List<int[]> assign(float[][] v, int[] avail, int[] left, List<Set<Integer>> has) {
+    static List<int[]> assign(float[][] v, int[] avail, int[] left, List<Set<Integer>> has) { return assign(v, avail, left, has, null); }
+
+    /** start: {type, ship} pairs placed before the rest (what the ships carry now); pairs that can't stand are left out. */
+    static List<int[]> assign(float[][] v, int[] avail, int[] left, List<Set<Integer>> has, List<int[]> start) {
         int types = v.length, ships = types == 0 ? 0 : v[0].length;
         List<int[]> placed = new ArrayList<>();
+        if (start != null) for (int[] a : start) {
+            if (avail[a[0]] <= 0 || left[a[1]] <= 0 || has.get(a[1]).contains(a[0]) || v[a[0]][a[1]] <= 0f) continue;
+            placed.add(new int[]{a[0], a[1]});
+            has.get(a[1]).add(a[0]);
+            left[a[1]]--;
+            avail[a[0]]--;
+        }
         while (true) {
             int bt = -1, bs = -1;
             float best = 0f;

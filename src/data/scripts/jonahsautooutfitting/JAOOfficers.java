@@ -32,7 +32,7 @@ import java.util.Map;
  */
 final class JAOOfficers {
     /** A move must gain more than this share over staying put. */
-    static final float STAY = 0.03f;
+    static final float STAY = 0.08f;
 
     final JAOFleetPlan fleet;
     final List<FleetMemberAPI> ships = new ArrayList<>();
@@ -71,11 +71,29 @@ final class JAOOfficers {
         value = new float[officers.size()][ships.size()];
         done = ships.isEmpty() || officers.isEmpty();
         if (done) finish();
+        else if (JAOSettled.same(JAOSettled.OFFICERS, state())) {
+            done = settled = true;
+            Global.getLogger(JAOOfficers.class).info("Auto Outfitting: officer placement: the same ships and officers as after the last Apply; nobody moves");
+        }
     }
+
+    /** Nothing changed since the last Apply (JAOSettled): nobody moves and nothing is scored. */
+    boolean settled;
+
+    /** The ships and officers of this placement as they are now. */
+    private String state() {
+        List<String> l = new ArrayList<>();
+        for (FleetMemberAPI m : JAOSettled.inFleet(ships)) l.add(JAOSettled.ship(m, JAOSettled.person(m.getCaptain())));
+        for (PersonAPI p : officers) l.add("officer " + JAOSettled.person(p));
+        return JAOSettled.state(l);
+    }
+
+    /** After Apply: the next run moves nobody while this stays the same. */
+    void settle() { JAOSettled.keep(JAOSettled.OFFICERS, state()); }
 
     /** A ship an officer can be placed on (and taken off). */
     static boolean takesOfficer(FleetMemberAPI m, boolean locked) {
-        if (m == null || locked || m.isFighterWing() || m.isMothballed() || m.isFlagship() || Misc.isAutomated(m)) return false;
+        if (m == null || locked || m.isFighterWing() || m.isMothballed() || m.isFlagship() || JAOCores.automated(m)) return false;
         PersonAPI c = m.getCaptain();
         return c == null || c.isDefault() || movable(c);
     }
@@ -171,8 +189,9 @@ final class JAOOfficers {
 
     /**
      * The officers' ships for the best total value: value[o][s] is officer o on ship s, now[o] where they are (-1: no
-     * ship). Greedy best pair first, then swaps between two officers and moves to a free ship while they gain. Staying
-     * put counts STAY more. Officers whose ships gain nothing still get a free ship (0.5.69); -1 only when none is left.
+     * ship). Two starts, the best pairs first and (0.5.137) everyone where they are, each followed by swaps between two
+     * officers and moves to a free ship while they gain; the better total stands, where they are on a tie. Staying put
+     * counts STAY more. Officers whose ships gain nothing still get a free ship (0.5.69); -1 only when none is left.
      */
     static int[] assign(float[][] value, int[] now, float stay) {
         int officers = value.length, ships = officers == 0 ? 0 : value[0].length;
@@ -195,23 +214,15 @@ final class JAOOfficers {
             at[bo] = bs;
             taken[bs] = true;
         }
-        for (int iter = 0; iter < 200; iter++) {
-            boolean better = false;
-            for (int a = 0; a < officers; a++) {
-                for (int b = a + 1; b < officers; b++) {
-                    float cur = val(v, a, at[a]) + val(v, b, at[b]), swap = val(v, a, at[b]) + val(v, b, at[a]);
-                    if (swap > cur * 1.0001f + 1e-6f) { int t = at[a]; at[a] = at[b]; at[b] = t; better = true; }
-                }
-                for (int s = 0; s < ships; s++) {
-                    if (taken[s] || v[a][s] <= val(v, a, at[a]) * 1.0001f + 1e-6f) continue;
-                    if (at[a] >= 0) taken[at[a]] = false;
-                    at[a] = s;
-                    taken[s] = true;
-                    better = true;
-                }
-            }
-            if (!better) break;
+        improve(v, at, taken);
+        int[] stays = new int[officers];
+        boolean[] held = new boolean[ships];
+        for (int o = 0; o < officers; o++) {
+            stays[o] = now[o] >= 0 && now[o] < ships && !held[now[o]] ? now[o] : -1;
+            if (stays[o] >= 0) held[stays[o]] = true;
         }
+        improve(v, stays, held);
+        if (total(v, stays) >= total(v, at) * 0.9999f - 1e-6f) at = stays;
         for (int o = 0; o < officers; o++) if (at[o] >= 0 && v[o][at[o]] <= 0f) at[o] = -1;
         // 0.5.69 (user 11/18: "always leaving leftover officers"): every officer gets a ship while free ones are left. An
         // officer whose ships all score no gain (a weak officer next to Support Doctrine, which gives ships without one
@@ -238,6 +249,34 @@ final class JAOOfficers {
             taken[bs] = true;
         }
         return at;
+    }
+
+    /** Swaps and moves to free ships while they gain. */
+    private static void improve(float[][] v, int[] at, boolean[] taken) {
+        int officers = v.length, ships = taken.length;
+        for (int iter = 0; iter < 200; iter++) {
+            boolean better = false;
+            for (int a = 0; a < officers; a++) {
+                for (int b = a + 1; b < officers; b++) {
+                    float cur = val(v, a, at[a]) + val(v, b, at[b]), swap = val(v, a, at[b]) + val(v, b, at[a]);
+                    if (swap > cur * 1.0001f + 1e-6f) { int t = at[a]; at[a] = at[b]; at[b] = t; better = true; }
+                }
+                for (int s = 0; s < ships; s++) {
+                    if (taken[s] || v[a][s] <= val(v, a, at[a]) * 1.0001f + 1e-6f) continue;
+                    if (at[a] >= 0) taken[at[a]] = false;
+                    at[a] = s;
+                    taken[s] = true;
+                    better = true;
+                }
+            }
+            if (!better) break;
+        }
+    }
+
+    private static float total(float[][] v, int[] at) {
+        float sum = 0f;
+        for (int o = 0; o < at.length; o++) sum += val(v, o, at[o]);
+        return sum;
     }
 
     private static float val(float[][] v, int o, int s) { return s < 0 ? 0f : v[o][s]; }

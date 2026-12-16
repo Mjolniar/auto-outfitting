@@ -32,7 +32,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     /** Opens Fleet analysis (null: no button). */
     final Runnable analysis;
     boolean failed;
-    ButtonAPI apply, storageBox, storedBox, legalBox, blackBox, smodsBox, changeBox, officersBox, augmentsBox, alterationsBox;
+    ButtonAPI apply, storageBox, storedBox, legalBox, blackBox, smodsBox, changeBox, officersBox, coresBox, augmentsBox, alterationsBox;
     /** 0.5.114: ESR upgrade levels (JAOUpgrades): the box, materials, overclock and one box per ship type. */
     ButtonAPI upgradesBox, upMaterialsBox, upOverclockBox, upQualityBox, upFillBox;
     /** 0.5.126: ESR augment fabrication (JAOAugments.FABRICATE). */
@@ -167,9 +167,10 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             }
             int civilians = JAOSettings.civilianLogistics ? JAOFleetPlan.civilianShips(members).size() : 0;
             int cells = JAOFleetApply.placeOfficers() ? planned * (pf.getFleetData().getOfficersCopy().size() + 1) : 0;
+            cells += JAOCores.estimateCells(hasStorage && JAOFleetOptions.useStorage() ? Misc.getStorageCargo(market) : null);
             float total = JAOPlanTimes.estimate(pass * JAOPlanTimes.kindsFactor(kinds), civilians, cells);
             Global.getLogger(JAOFleetPanel.class).info("Auto Outfitting: planning estimate " + Math.round(total) + " s (" + planned + " warships, " + kinds
-                    + " kinds of weapons and LPCs, " + civilians + " civilian, " + cells + " officer and ship pairs, planner rate " + JAOPlanTimes.rate + ", share " + JAOPlanTimes.duty + ", passes " + JAOPlanTimes.passes + ")");
+                    + " kinds of weapons and LPCs, " + civilians + " civilian, " + cells + " officer or core and ship pairs, planner rate " + JAOPlanTimes.rate + ", share " + JAOPlanTimes.duty + ", passes " + JAOPlanTimes.passes + ")");
             return JAOPlanTimes.text(total);
         } catch (Throwable t) {
             Global.getLogger(JAOFleetPanel.class).warn("Auto Outfitting: couldn't estimate the planning time", t);
@@ -284,9 +285,15 @@ final class JAOFleetPanel extends JAOOverlayPanel {
             }
         }
 
-        t.addSectionHeading("Officers and augments", Alignment.MID, 10f);
+        t.addSectionHeading("Officers, AI cores and augments", Alignment.MID, 10f);
         officersBox = box(t, "Place officers", "officers", JAOFleetApply.placeOfficers());
-        t.addPara("Officers move to wherever they help the fleet the most, and bigger ships count for more. You and any AI cores stay put.", 0f, g);
+        t.addPara("Officers move to wherever they help the fleet the most, and bigger ships count for more. You stay on your own ship.", 0f, g);
+        coresBox = null;
+        if (JAOCores.shown()) {
+            coresBox = box(t, "Place AI cores", "cores", JAOCores.place());
+            t.addPara(esc("AI cores go to whichever automated ships they help the most, from your cargo, the storage here and the ships that have one now. Cores from other mods count too. "
+                    + JAOCores.limitText() + " Cores you've fully integrated stay where they are."), 0f, g);
+        }
         augmentsBox = null;
         fabBox = null;
         if (JAOEsr.present()) {
@@ -485,8 +492,15 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         }
         if (job.officers != null) {
             int moves = job.officerMoves();
-            if (moves > 0) list.addPara("Officers: %s move to wherever they help the fleet the most. You and any AI cores stay put.", 2f, h, "" + moves);
+            if (moves > 0) list.addPara("Officers: %s move to wherever they help the fleet the most. You stay on your own ship.", 2f, h, "" + moves);
             else list.addPara("Officers: every officer's already where they help the fleet the most.", 2f, g);
+        }
+        if (job.cores != null) {
+            int moves = job.coreMoves();
+            if (moves > 0) list.addPara("AI cores: %s ships change their core, and each one goes to whichever automated ship it helps the most.", 2f, h, "" + moves);
+            else list.addPara("AI cores: every core's already where it helps the fleet the most.", 2f, g);
+            list.addPara(esc(job.cores.pointsText()), 2f, g);
+            if (!job.cores.unused.isEmpty()) list.addPara(esc("AI cores not placed: " + String.join(", ", job.cores.unused) + "."), 2f, g);
         }
         if (job.alterations != null && job.alterations.any()) {
             int moves = job.alterationMoves();
@@ -527,6 +541,10 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         if (job.officers != null && !job.officers.moves.isEmpty()) {
             list.addPara("Officers", 8f, h);
             for (String m : job.officers.moves) list.addPara("    " + esc(m), 0f, text);
+        }
+        if (job.cores != null && !job.cores.moves.isEmpty()) {
+            list.addPara("AI cores", 8f, h);
+            for (String m : job.cores.moves) list.addPara("    " + esc(m), 0f, text);
         }
         if (job.alterations != null && !job.alterations.moves.isEmpty()) {
             list.addPara("Alterations", 8f, h);
@@ -573,7 +591,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
         }
         place(list, 10f, 75f);
         // 0.5.102: d-mod repairs and reverse engineering sends count too (a plan with only those couldn't be applied)
-        planButtons(job.changedShips > 0 || job.officerMoves() > 0 || job.alterationMoves() > 0 || job.augmentMoves() > 0 || job.upgradeLevels() > 0 || job.traitAnswers() > 0 || !job.stored.isEmpty()
+        planButtons(job.changedShips > 0 || job.officerMoves() > 0 || job.coreMoves() > 0 || job.alterationMoves() > 0 || job.augmentMoves() > 0 || job.upgradeLevels() > 0 || job.traitAnswers() > 0 || !job.stored.isEmpty()
                 || !job.repairs.isEmpty() || !job.reverseW.isEmpty() || !job.reverseF.isEmpty());
     }
 
@@ -709,6 +727,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
                 JAOFleetOptions.set(TYPE_KEYS[i], typeBoxes[i].isChecked());
             }
             else if ("officers".equals(id) && officersBox != null) JAOFleetApply.setPlaceOfficers(officersBox.isChecked());
+            else if ("cores".equals(id) && coresBox != null) JAOCores.setPlace(coresBox.isChecked());
             else if ("augments".equals(id) && augmentsBox != null) JAOAugments.setPlace(augmentsBox.isChecked());
             else if ("alterations".equals(id) && alterationsBox != null) JAOAlterations.setPlace(alterationsBox.isChecked());
             else if ("upgrades".equals(id) && upgradesBox != null) JAOFleetOptions.set(JAOUpgrades.BUY, upgradesBox.isChecked());

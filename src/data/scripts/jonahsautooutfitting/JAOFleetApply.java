@@ -82,6 +82,8 @@ final class JAOFleetApply {
     final boolean fieldRefit;
     /** Officer placement (0.5.39), when "Place officers" is ticked in the Optimize fleet panel; else null. */
     final JAOOfficers officers;
+    /** AI core placement (0.5.137), when "Place AI cores" is ticked and the fleet has automated ships; else null. */
+    final JAOCores cores;
     /** ESR augment placement (0.5.52), when ESR is installed, "Place augments" is ticked and ESR's bay is here; else null. */
     final JAOAugments augments;
     /** ESR is installed and "Place augments" is ticked, but there is no Extra Systems bay here. */
@@ -359,6 +361,11 @@ final class JAOFleetApply {
             try { o = new JAOOfficers(fleet); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: officer placement couldn't start", t); }
         }
         officers = o;
+        JAOCores co = null;
+        if (JAOCores.place()) {
+            try { co = new JAOCores(fleet, cargo, storage); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: AI core placement couldn't start", t); }
+        }
+        cores = co != null && co.any() ? co : null;
         JAOAlterations al = null;
         try { if (JAOAlterations.present() && JAOAlterations.place()) al = new JAOAlterations(fleet, cargo, storage, market); }
         catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: alteration placement couldn't start", t); }
@@ -377,6 +384,7 @@ final class JAOFleetApply {
     /** The progress line: officer placement first, then the plan. */
     String progress() {
         if (officers != null && !officers.done) return officers.progress();
+        if (cores != null && !cores.done) return cores.progress();
         if (upgrades != null && !upgrades.done) return upgrades.progress();
         if (traits != null && !traits.done && fleet.done) return traits.progress();
         if (fleet.done && !summarized) return dmodScoring != null && !dmodScoring.done ? dmodScoring.progress() : "Listing the changes (" + Math.min(sumAt + 1, fleet.ships.size()) + " of " + fleet.ships.size() + ")";
@@ -393,6 +401,9 @@ final class JAOFleetApply {
 
     /** Officers the placement moves (0 without it). */
     int officerMoves() { return officers == null ? 0 : officers.moves.size(); }
+
+    /** Ships whose AI core the placement changes (0 without it). */
+    int coreMoves() { return cores == null ? 0 : cores.moves.size(); }
 
     /** Credits the plan spends on fabricated augments (0 without it). */
     double fabSpent() { return augments == null ? 0 : augments.fabSpent; }
@@ -429,6 +440,16 @@ final class JAOFleetApply {
                 officers.captains.clear();
                 officers.moves.clear();
                 fleet.captains.clear();
+            }
+            return false;
+        }
+        // 0.5.137: then the AI cores on the automated ships
+        if (cores != null && !cores.done) {
+            try {
+                if (!cores.step(budgetMs)) return false;
+            } catch (Throwable t) {
+                Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: AI core placement failed; ships keep their cores", t);
+                cores.drop();
             }
             return false;
         }
@@ -748,7 +769,7 @@ final class JAOFleetApply {
     /** What the apply did, once applyStep returns true. */
     String applyMsg = "";
     private final Map<String, Integer> off = new TreeMap<>(), used = new TreeMap<>();
-    private int missing, built, ships, crCharged, moved, strippedStored, boughtNow, augmentsPlaced, alterationsPlaced, repaired, partsUsed, repairSpent,
+    private int missing, built, ships, crCharged, moved, strippedStored, boughtNow, augmentsPlaced, alterationsPlaced, coresPlaced, repaired, partsUsed, repairSpent,
             levelsBought, stepsBought, traitsChanged, traitsKept;
     private float crTaken, spentNow, levelsSpent;
     private final List<JAOFleetPlan.ShipPlan> todo = new ArrayList<>();
@@ -782,7 +803,7 @@ final class JAOFleetApply {
         return applyDone;
     }
 
-    static final int AP_STRIP = 1, AP_STORED = 2, AP_BUY = 3, AP_FIT = 4, AP_REPAIR = 6;
+    static final int AP_STRIP = 1, AP_STORED = 2, AP_BUY = 3, AP_FIT = 4, AP_REPAIR = 6, AP_UPGRADES = 7;
 
     private void applyUnit() {
         switch (apPhase) {
@@ -793,7 +814,7 @@ final class JAOFleetApply {
             case AP_FIT: if (apAt < todo.size()) applyFit(todo.get(apAt++)); else applyNext(); break;
             case 5: applyAugments(); applyNext(); break;
             case AP_REPAIR: if (apAt < repairs.size()) applyRepair(repairs.get(apAt++)); else applyNext(); break;
-            case 7: applyUpgrades(); applyNext(); break;
+            case AP_UPGRADES: if (applyUpgrades()) applyNext(); break;
             case 8: applyTraits(); applyNext(); break;
             default: applyMsg = applyEnd(); applyDone = true;
         }
@@ -802,7 +823,7 @@ final class JAOFleetApply {
     private void applyNext() { apPhase++; apAt = 0; }
 
     /** The panel's line while applyStep runs. */
-    String applyProgress() { return applyProgress(apPhase, apAt, todo.size(), stored.size(), repairs.size()); }
+    String applyProgress() { return apPhase == AP_UPGRADES && upgrades != null && !upgrades.buys.isEmpty() ? upgrades.applyProgress() : applyProgress(apPhase, apAt, todo.size(), stored.size(), repairs.size()); }
 
     static String applyProgress(int phase, int at, int ships, int storedShips, int repairs) {
         switch (phase) {
@@ -811,7 +832,7 @@ final class JAOFleetApply {
             case AP_BUY: return "Buying weapons and LPCs (" + Math.min(at + 1, ships) + " of " + ships + ")";
             case AP_FIT: return "Fitting the ships (" + Math.min(at + 1, ships) + " of " + ships + ")";
             case AP_REPAIR: return "Removing d-mods (" + Math.min(at + 1, repairs) + " of " + repairs + ")";
-            default: return phase < AP_STRIP ? "Moving officers" : "Finishing up";
+            default: return phase < AP_STRIP ? "Moving officers and AI cores" : "Finishing up";
         }
     }
 
@@ -824,6 +845,9 @@ final class JAOFleetApply {
         // 0. officers move first (the plan is for the ships under their new captains)
         if (officers != null) {
             try { moved = officers.apply(); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't move the officers", t); }
+        }
+        if (cores != null) {
+            try { coresPlaced = cores.apply(); } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't move the AI cores", t); }
         }
         ps = Global.getSector().getPlayerStats();
     }
@@ -1026,15 +1050,19 @@ final class JAOFleetApply {
     }
 
     // 2d. ESR upgrade levels (0.5.114), after the repairs, from the credits left in cargo
-    private void applyUpgrades() {
-        if (upgrades != null) {
-            try {
-                float[] r = upgrades.apply();
-                levelsBought = Math.round(r[0]);
-                levelsSpent = r[1];
-                stepsBought = Math.round(r[2]);
-            } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't buy the upgrade levels", t); }
+    /** One purchase or one ship's refresh; true when all are done. */
+    private boolean applyUpgrades() {
+        if (upgrades == null) return true;
+        boolean end = true;
+        try {
+            end = upgrades.applyOne();
+        } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).error("Auto Outfitting: Optimize fleet couldn't buy the upgrade levels", t); }
+        if (end) {
+            levelsBought = Math.round(upgrades.result[0]);
+            levelsSpent = upgrades.result[1];
+            stepsBought = Math.round(upgrades.result[2]);
         }
+        return end;
     }
 
     // 2e. Starship Legends trait suggestions (0.5.122)
@@ -1103,10 +1131,17 @@ final class JAOFleetApply {
                 Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: hullmod item bookkeeping failed for " + m.getShipName(), t);
             }
         }
+        // the next run moves no officer, AI core or alteration while the fleet stays as this one leaves it (0.5.137)
+        try {
+            if (officers != null) officers.settle();
+            if (cores != null) cores.settle();
+            if (alterations != null) alterations.settle();
+        } catch (Throwable t) { Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: couldn't keep the placements for the next run", t); }
         String msg = "Refitted " + ships + " ships" + (built > 0 ? ", built in " + built + " s-mod" + (built > 1 ? "s" : "") : "")
                 + (boughtNow > 0 ? ", bought " + boughtNow + " weapons and LPCs for " + Misc.getDGSCredits(spentNow) : "")
                 + (changedSmods > 0 ? ", changed " + changedSmods + " s-mod" + (changedSmods > 1 ? "s" : "") + " for " + Misc.getDGSCredits(changeSpent) : "")
                 + (moved > 0 ? ", moved " + moved + " officer" + (moved > 1 ? "s" : "") : "")
+                + (coresPlaced > 0 ? ", changed the AI core on " + coresPlaced + " ship" + (coresPlaced > 1 ? "s" : "") : "")
                 + (alterationsPlaced > 0 ? ", installed " + alterationsPlaced + " alteration" + (alterationsPlaced > 1 ? "s" : "") : "")
                 + (augmentsPlaced > 0 ? ", installed " + augmentsPlaced + " augment" + (augmentsPlaced > 1 ? "s" : "") : "")
                 + (augments != null && augments.fabMade > 0 ? ", fabricated " + augments.fabMade + " augment" + (augments.fabMade > 1 ? "s" : "") + " for " + Misc.getDGSCredits((float) augments.fabPaid) : "")

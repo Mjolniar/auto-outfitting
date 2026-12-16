@@ -817,72 +817,98 @@ final class JAOUpgrades {
      * Buys the planned levels and quality steps (after the refit and the repairs), each one checked again: the ship is
      * still in the fleet and at the level or quality the plan saw, the bill (the kind the plan chose) can be paid now, a
      * materials bill leaves fleet cargo its supply reserve, and an overclock level has a story point above the reserve.
-     * A purchase that fails a check is not made. Returns {levels bought, credits spent, quality steps bought}.
+     * A purchase that fails a check is not made. 0.5.137 (log 12/15: 411 purchases took one frame of 2 s): one purchase a
+     * call, and each ship is refreshed once, after all of them; before, every purchase recalculated the whole fleet.
+     * ESR keeps levels and quality in its own data, so checks and prices don't need the refresh. True when all is done;
+     * bought then holds {levels bought, credits spent, quality steps bought}.
      */
-    float[] apply() {
-        float levelsNow = 0f, spentNow = 0f, steps = 0f;
-        if (buys.isEmpty()) return new float[]{0f, 0f, 0f};
-        java.util.Set<String> inFleet = new java.util.HashSet<>();
-        try {
-            for (FleetMemberAPI m : Global.getSector().getPlayerFleet().getFleetData().getMembersListCopy()) inFleet.add(m.getId());
-        } catch (Throwable t) {
-            return new float[]{0f, 0f, 0f};
-        }
-        com.fs.starfarer.api.characters.MutableCharacterStatsAPI ps = Global.getSector().getPlayerStats();
-        for (Buy b : buys) {
+    boolean applyOne() {
+        if (buys.isEmpty()) return true;
+        if (inFleet == null) {
+            inFleet = new java.util.HashSet<>();
             try {
-                if (!inFleet.contains(b.member.getId())) continue;
-                String what = b.quality() ? "hull quality " + pct(b.qTo) : b.id + " level " + b.level;
-                int p;
-                Object bill;
-                if (b.quality()) {
-                    float now = JAOEsr.quality(b.member);
-                    if (Math.abs(now - b.qFrom) > 0.002f) {
-                        Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + b.member.getShipName() + "'s hull quality is " + now + ", not " + b.qFrom + "; " + what + " not bought");
-                        continue;
-                    }
-                    p = JAOEsr.qualityPrice(b.member, b.qFrom, b.qTo, market);
-                    bill = JAOEsr.qualityBill(p, b.materials);
-                } else {
-                    int now = JAOEsr.level(b.member, b.id);
-                    if (now != b.level - 1) {
-                        Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + b.member.getShipName() + "'s " + b.id + " is at level " + now + ", not " + (b.level - 1) + "; level " + b.level + " not bought");
-                        continue;
-                    }
-                    if (b.overclock && ps.getStoryPoints() - 1 < JAOSettings.smodReserve) {
-                        Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: no story point above the reserve for " + what + " on " + b.member.getShipName());
-                        continue;
-                    }
-                    p = JAOEsr.price(b.member, b.id, b.level, market);
-                    bill = JAOEsr.bill(b.id, p, b.materials);
-                }
-                if (bill == null || !JAOEsr.canPay(bill, cargo, storage)) {
-                    Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: can't pay for " + what + " on " + b.member.getShipName() + " any more");
-                    continue;
-                }
-                Integer supplies = JAOEsr.billGoods(bill).get(SUPPLIES);
-                if (supplies != null && supplies > 0) {
-                    int inCargo = units(cargo, SUPPLIES), take = Math.min(supplies, inCargo);
-                    if (take > 0 && inCargo - take < supplyReserve) {
-                        Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + what + " on " + b.member.getShipName() + " would take fleet cargo under " + Math.round(supplyReserve) + " supplies; not bought");
-                        continue;
-                    }
-                }
-                float c0 = cargo.getCredits().get();
-                float value = b.quality() ? JAOEsr.buyQuality(b.member, b.qTo, bill, cargo, storage) : JAOEsr.buyLevel(b.member, b.id, bill, cargo, storage);
-                if (value < 0f) continue;
-                spentNow += c0 - cargo.getCredits().get();
-                if (b.quality()) steps++; else levelsNow++;
-                // ESR's bay charges the overclock point through the game's story option with no bonus XP
-                if (b.overclock) ps.spendStoryPoints(1, true, null, true, 0f, "Overclocked " + JAOEsr.upgradeName(b.id) + " on " + JAOOfficers.shipName(b.member)
-                        + " (" + b.member.getHullSpec().getNameWithDesignationWithDashClass() + ")");
+                for (FleetMemberAPI m : Global.getSector().getPlayerFleet().getFleetData().getMembersListCopy()) inFleet.add(m.getId());
             } catch (Throwable t) {
-                Global.getLogger(JAOUpgrades.class).error("Auto Outfitting: couldn't buy " + b.id + " on " + b.member.getShipName(), t);
+                return true;
             }
         }
-        Global.getLogger(JAOUpgrades.class).info("Auto Outfitting: upgrade levels bought: " + Math.round(levelsNow) + " of " + levels()
-                + (qualitySteps > 0 ? ", hull quality steps: " + Math.round(steps) + " of " + qualitySteps : "") + " for " + Misc.getDGSCredits(spentNow));
-        return new float[]{levelsNow, spentNow, steps};
+        if (applyAt < buys.size()) {
+            buyOne(buys.get(applyAt++));
+            return false;
+        }
+        if (!changed.isEmpty()) {
+            java.util.Iterator<FleetMemberAPI> it = changed.iterator();
+            FleetMemberAPI m = it.next();
+            it.remove();
+            JAOEsr.refresh(m);
+            return false;
+        }
+        Global.getLogger(JAOUpgrades.class).info("Auto Outfitting: upgrade levels bought: " + Math.round(result[0]) + " of " + levels()
+                + (qualitySteps > 0 ? ", hull quality steps: " + Math.round(result[2]) + " of " + qualitySteps : "") + " for " + Misc.getDGSCredits(result[1]));
+        return true;
+    }
+
+    private java.util.Set<String> inFleet;
+    private int applyAt;
+    /** Ships with a purchase that still need their refresh. */
+    private final java.util.Set<FleetMemberAPI> changed = new java.util.LinkedHashSet<>();
+    /** {levels bought, credits spent, quality steps bought}. */
+    final float[] result = new float[3];
+
+    String applyProgress() { return "Buying upgrade levels (" + Math.min(applyAt + 1, buys.size()) + " of " + buys.size() + ")"; }
+
+    private void buyOne(Buy b) {
+        com.fs.starfarer.api.characters.MutableCharacterStatsAPI ps = Global.getSector().getPlayerStats();
+        try {
+            if (!inFleet.contains(b.member.getId())) return;
+            String what = b.quality() ? "hull quality " + pct(b.qTo) : b.id + " level " + b.level;
+            int p;
+            Object bill;
+            if (b.quality()) {
+                float now = JAOEsr.quality(b.member);
+                if (Math.abs(now - b.qFrom) > 0.002f) {
+                    Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + b.member.getShipName() + "'s hull quality is " + now + ", not " + b.qFrom + "; " + what + " not bought");
+                    return;
+                }
+                p = JAOEsr.qualityPrice(b.member, b.qFrom, b.qTo, market);
+                bill = JAOEsr.qualityBill(p, b.materials);
+            } else {
+                int now = JAOEsr.level(b.member, b.id);
+                if (now != b.level - 1) {
+                    Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + b.member.getShipName() + "'s " + b.id + " is at level " + now + ", not " + (b.level - 1) + "; level " + b.level + " not bought");
+                    return;
+                }
+                if (b.overclock && ps.getStoryPoints() - 1 < JAOSettings.smodReserve) {
+                    Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: no story point above the reserve for " + what + " on " + b.member.getShipName());
+                    return;
+                }
+                p = JAOEsr.price(b.member, b.id, b.level, market);
+                bill = JAOEsr.bill(b.id, p, b.materials);
+            }
+            if (bill == null || !JAOEsr.canPay(bill, cargo, storage)) {
+                Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: can't pay for " + what + " on " + b.member.getShipName() + " any more");
+                return;
+            }
+            Integer supplies = JAOEsr.billGoods(bill).get(SUPPLIES);
+            if (supplies != null && supplies > 0) {
+                int inCargo = units(cargo, SUPPLIES), take = Math.min(supplies, inCargo);
+                if (take > 0 && inCargo - take < supplyReserve) {
+                    Global.getLogger(JAOUpgrades.class).warn("Auto Outfitting: " + what + " on " + b.member.getShipName() + " would take fleet cargo under " + Math.round(supplyReserve) + " supplies; not bought");
+                    return;
+                }
+            }
+            float c0 = cargo.getCredits().get();
+            float value = b.quality() ? JAOEsr.buyQuality(b.member, b.qTo, bill, cargo, storage) : JAOEsr.buyLevel(b.member, b.id, bill, cargo, storage);
+            if (value < 0f) return;
+            changed.add(b.member);
+            result[1] += c0 - cargo.getCredits().get();
+            if (b.quality()) result[2]++; else result[0]++;
+            // ESR's bay charges the overclock point through the game's story option with no bonus XP
+            if (b.overclock) ps.spendStoryPoints(1, true, null, true, 0f, "Overclocked " + JAOEsr.upgradeName(b.id) + " on " + JAOOfficers.shipName(b.member)
+                    + " (" + b.member.getHullSpec().getNameWithDesignationWithDashClass() + ")");
+        } catch (Throwable t) {
+            Global.getLogger(JAOUpgrades.class).error("Auto Outfitting: couldn't buy " + b.id + " on " + b.member.getShipName(), t);
+        }
     }
 
     /** ESR's hullmod again on every ship that got a level or a quality step (after the refit screen saved its copy). */

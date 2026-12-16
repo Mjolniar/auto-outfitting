@@ -742,6 +742,10 @@ long s0 = System.nanoTime();
      * capacitors the way a fit spends it, under the same params a fit would get (with fleetMix). The fleet plan compares
      * a ship's new plan with its old one this way, so both are judged alike.
      */
+    /** With keepScored set, the ship scoreAsIs scored (0.5.137: core placement reads its readiness). */
+    JAOModel.Ship scored;
+    boolean keepScored;
+
     float scoreAsIs() {
         ShipHullSpecAPI hull = current.getHullSpec();
         Set<String> skip = JAORatings.skipSlots(hull.getHullId(), hull.getBaseHullId());
@@ -759,7 +763,9 @@ long s0 = System.nanoTime();
         JAOModel.Params p = paramsFor(hull, role, st);
         JAOShip world = new JAOShip(current, delegate, plugin.stats(), budget, plugin.getMaxVents(hull.getHullSize()), plugin.getMaxCaps(hull.getHullSize()));
         JAOSearch s = new JAOSearch(world, p, slots, new LinkedHashMap<>(), new ArrayList<>(), new LinkedHashSet<>(current.getNonBuiltInHullmods()));
-        return s.objective();
+        float score = s.objective();
+        if (keepScored) scored = s.fitShip();
+        return score;
     }
 
     /**
