@@ -10,6 +10,7 @@ import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.ButtonAPI;
 import com.fs.starfarer.api.ui.CustomPanelAPI;
 import com.fs.starfarer.api.ui.CutStyle;
+import com.fs.starfarer.api.ui.LabelAPI;
 import com.fs.starfarer.api.ui.PositionAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.ui.UIComponentAPI;
@@ -18,6 +19,7 @@ import com.fs.starfarer.api.util.Misc;
 import org.apache.log4j.Logger;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -27,10 +29,10 @@ import java.util.Locale;
  * campaign UI's getCore() (an open dialog's getCoreUI() when docked), its getCurrentTab(), and the panel in it with a
  * public syncWithCurrentVariant() (the refit panel) and getOpDisplay() (the OP readout), all through JAORefl.
  *
- * Nothing about the layout is assumed: every visible element's rectangle is read and the button goes in the first spot
- * on the screen that overlaps none of them: left of the Autofit button, above it, under it, under the OP readout, left
- * of it, above it, then along the refit panel's top and bottom edges. It's added to the refit panel, so it hides with
- * the refit screen. Checked four times a second while the refit tab is open; placed again only when it's gone. The
+ * Every visible element's rectangle is read. The buttons go in the free cells of the game's button grid right of
+ * Autofit (0.5.134: Order fleet weapons over Optimize fleet, then Fleet analysis over Lock this ship in the next
+ * column); the ones without a free cell go together in one block above the grid, else by the OP readout or along the
+ * refit panel's edges (plan). They're added to the refit panel, so they hide with the refit screen. Checked four times a second while the refit tab is open; placed again only when it's gone. The
  * button opens the order (JAOOrderPanel) over the screen. Placements, and what was found while it can't be placed, are
  * logged a few times a session; any error turns it off for the session. Setting "Order weapons for fleet button".
  */
@@ -44,9 +46,9 @@ public class JAOScreenButton implements EveryFrameScript {
     private boolean broken;
     private float timer;
     private UIPanelAPI core, refit, overlayHost;
-    /** button: Order fleet weapons (with Optimize fleet under it); button2: Optimize fleet on its own; button3: Fleet analysis;
-     *  button4: Lock / Unlock this ship (0.5.21, JAOLocks). */
-    private CustomPanelAPI button, button2, button3, button4, overlay;
+    /** Our buttons on the refit panel: Order fleet weapons, Optimize fleet, Fleet analysis, Lock / Unlock this ship (0.5.21, JAOLocks). */
+    private final List<CustomPanelAPI> ours = new ArrayList<>();
+    private CustomPanelAPI overlay;
     private ButtonAPI lockButton;
     /** The ship and lock state the lock button's label was last set for. */
     private Object lockShown;
@@ -86,7 +88,7 @@ public class JAOScreenButton implements EveryFrameScript {
         if (found == null) { remove(); report("refit panel not found", null, null, null); return; }
         // 0.5.60: "Order weapons for fleet button" off hides only that button; Optimize fleet, Fleet analysis and Lock stay
         boolean order = JAOSettings.productionButton;
-        if (button != null && found == refit && madeWithOrder == order && JAORefl.children(refit).contains(button)) { refreshLock(false); return; }   // still in place
+        if (!ours.isEmpty() && found == refit && madeWithOrder == order && JAORefl.children(refit).contains(ours.get(0))) { refreshLock(false); return; }   // still in place
         remove();
         madeWithOrder = order;
         refit = found;
@@ -100,79 +102,37 @@ public class JAOScreenButton implements EveryFrameScript {
         }
         // the same size as the game's own buttons when the Autofit button is there
         float w = autofit != null ? autofit[2] : W, h = autofit != null ? autofit[3] : H;
-        // "Order fleet weapons" over "Optimize fleet" in the free cells right of Autofit and right of Strip (user 11/05:
-        // Optimize fleet belongs on the refit screen itself, not only inside Fleet analysis), "Fleet analysis" in the next
-        // free spot (beside them, else anywhere free on the refit panel; the Optimize fleet panel links to it too).
-        // Without those cells, each button goes wherever there's room.
-        boolean two = false;
-        float[] at = null;
-        String stackBlocker = null;
-        if (autofit != null && order) {
-            float[] stack = {autofit[0] + autofit[2] + 3f, autofit[1] - h - 3f};
-            if (spot(rect(refit), leaves, null, null, w, 2f * h + 3f, stack) != null) { at = stack; two = true; }
-            else stackBlocker = lastBlocker;
-        }
-        if (at == null) at = spot(rect(refit), leaves, op, autofit, w, h);
-        if (at == null) {
+        List<String> ids = new ArrayList<>(Arrays.asList(OPTIMIZE, ANALYSE, LOCK));
+        if (order) ids.add(0, OPEN);
+        Plan plan = plan(rect(refit), elements(leaves, JAORefl.call(refit, "getShipDisplay")), op, autofit, w, h, ids, screen(true), screen(false));
+        if (plan.at.isEmpty()) {
             report("no free spot", leaves, op, autofit);
             // 0.5.60: the whole panel walk again only every 2 s while there's no room
             timer = 2f;
             return;
         }
-        button = order ? make(w, h, two) : single(w, h, OPTIMIZE, "Optimize fleet");
         PositionAPI rp = refit.getPosition();
-        refit.addComponent(button).inBL(at[0] - rp.getX(), at[1] - rp.getY());
-        List<float[]> ours = new ArrayList<>();
-        ours.add(new float[]{at[0], at[1], w, two ? 2f * h + 3f : h});
-        float[] atOpt = null;
-        if (!two && order) {
-            atOpt = spot(rect(refit), leaves, op, autofit, w, h, null, ours);
-            if (atOpt != null) {
-                button2 = single(w, h, OPTIMIZE, "Optimize fleet");
-                refit.addComponent(button2).inBL(atOpt[0] - rp.getX(), atOpt[1] - rp.getY());
-                ours.add(new float[]{atOpt[0], atOpt[1], w, h});
-            }
+        StringBuilder where = new StringBuilder();
+        for (String id : ids) {
+            float[] at = plan.at.get(id);
+            where.append(where.length() > 0 ? ", " : "").append(label(id)).append(at == null ? ": no room" : " at " + box(new float[]{at[0], at[1], w, h}));
+            if (at == null) continue;
+            CustomPanelAPI b = LOCK.equals(id) ? lockPanel(w, h) : single(w, h, id, label(id));
+            refit.addComponent(b).inBL(at[0] - rp.getX(), at[1] - rp.getY());
+            ours.add(b);
         }
-        float[] atAna = null;
-        if (two) {
-            float x2 = at[0] + w + 3f;
-            for (float[] c : new float[][]{{x2, at[1] + h + 3f}, {x2, at[1]}, {x2, at[1] - h - 3f}}) {
-                if (spot(rect(refit), leaves, null, null, w, h, c, ours) != null) { atAna = c; break; }
-            }
-        }
-        String colBlocker = two && atAna == null ? lastBlocker : null;
-        if (atAna == null) atAna = spot(rect(refit), leaves, op, autofit, w, h, null, ours);
-        if (atAna != null) {
-            button3 = single(w, h, ANALYSE, "Fleet analysis");
-            refit.addComponent(button3).inBL(atAna[0] - rp.getX(), atAna[1] - rp.getY());
-            ours.add(new float[]{atAna[0], atAna[1], w, h});
-        }
-        // Lock / Unlock this ship: the next free cell in the same column, else anywhere free on the refit panel
-        float[] atLock = null;
-        if (two) {
-            float x2 = at[0] + w + 3f;
-            for (float[] c : new float[][]{{x2, at[1] + h + 3f}, {x2, at[1]}, {x2, at[1] - h - 3f}}) {
-                if (spot(rect(refit), leaves, null, null, w, h, c, ours) != null) { atLock = c; break; }
-            }
-        }
-        if (atLock == null) atLock = spot(rect(refit), leaves, op, autofit, w, h, null, ours);
-        if (atLock != null) {
-            button4 = lockPanel(w, h);
-            refit.addComponent(button4).inBL(atLock[0] - rp.getX(), atLock[1] - rp.getY());
-            refreshLock(true);
-        }
+        refreshLock(true);
         if (placements < 4) {
             placements++;
-            LOG.info(TAG + (two ? "(with Optimize fleet under it) " : "") + "placed at " + box(ours.get(0))
-                    + (two ? "" : atOpt != null ? ", Optimize fleet at " + box(new float[]{atOpt[0], atOpt[1], w, h}) : ", Optimize fleet: no room")
-                    + (stackBlocker != null ? ", the two-button spot is taken by " + stackBlocker : "")
-                    + (atAna != null ? ", Fleet analysis at " + box(new float[]{atAna[0], atAna[1], w, h}) : ", Fleet analysis only in the Optimize fleet panel")
-                    + (atLock != null ? ", Lock at " + box(new float[]{atLock[0], atLock[1], w, h}) : ", Lock: no room")
-                    + (colBlocker != null ? ", the column right of it is taken by " + colBlocker : "")
-                    + " in " + refit.getClass().getName() + " " + box(rect(refit))
+            LOG.info(TAG + "placement: " + where + (plan.taken.isEmpty() ? "" : "; cells taken: " + String.join(", ", plan.taken))
+                    + "; in " + refit.getClass().getName() + " " + box(rect(refit))
                     + "; OP readout " + box(op) + ", Autofit button " + box(autofit) + ", screen " + Math.round(screen(true)) + "x"
                     + Math.round(screen(false)) + "; buttons " + buttons(leaves));
         }
+    }
+
+    static String label(String id) {
+        return OPEN.equals(id) ? "Order fleet weapons" : OPTIMIZE.equals(id) ? "Optimize fleet" : ANALYSE.equals(id) ? "Fleet analysis" : LOCK_LABEL;
     }
 
     /** The refit panel: in the current tab of the dialog's core UI (docked) or the campaign's. Remembers that core. */
@@ -201,81 +161,135 @@ public class JAOScreenButton implements EveryFrameScript {
         return null;
     }
 
-    /** Every visible element under c with no children of its own; hidden ones (no opacity) and our button are skipped. */
+    /** Every visible element under c with no children of its own; hidden ones (no opacity) and our buttons are skipped. */
     void collect(UIComponentAPI c, List<UIComponentAPI> leaves, int depth) {
-        if ((c == button && button != null) || (c == button2 && button2 != null) || (c == button3 && button3 != null) || (c == button4 && button4 != null)) return;
+        if (ours.contains(c)) return;
         if (depth > 0 && c.getOpacity() <= 0f) return;
         boolean any = false;
         if (depth <= 16) for (Object o : JAORefl.children(c)) if (o instanceof UIComponentAPI) { any = true; collect((UIComponentAPI) o, leaves, depth + 1); }
         if (!any) leaves.add(c);
     }
 
-    /** Bottom-left corner (screen coordinates) of the first free candidate spot for a w x h button, or null. */
-    static float[] spot(float[] panel, List<UIComponentAPI> leaves, float[] op, float[] autofit, float w, float h) {
-        return spot(panel, leaves, op, autofit, w, h, null);
+    /** Something on the refit screen: its rectangle, its name for the log, and soft when a grid cell may lie over it. */
+    static final class El {
+        final float[] r;
+        final String name;
+        final boolean soft;
+        El(float[] r, String name, boolean soft) { this.r = r; this.name = name; this.soft = soft; }
     }
 
-    /** As above; with only set, that spot or null. */
-    static float[] spot(float[] panel, List<UIComponentAPI> leaves, float[] op, float[] autofit, float w, float h, float[] only) {
-        return spot(panel, leaves, op, autofit, w, h, only, null);
+    /** Where each button goes (bottom-left corners by button id; a button with no room is missing), and the grid cells tried that were taken. */
+    static final class Plan {
+        final java.util.Map<String, float[]> at = new java.util.LinkedHashMap<>();
+        final List<String> taken = new ArrayList<>();
     }
 
-    /** As above, also keeping clear of extra rectangles (x, y, w, h: our own buttons already placed). */
-    static float[] spot(float[] panel, List<UIComponentAPI> leaves, float[] op, float[] autofit, float w, float h, float[] only, List<float[]> extra) {
-        List<float[]> taken = new ArrayList<>(), marks = new ArrayList<>();
-        List<UIComponentAPI> takenBy = new ArrayList<>();
-        if (extra != null) for (float[] e : extra) { taken.add(e); takenBy.add(null); }
-        lastBlocker = null;
-        float big = 0.15f * panel[2] * panel[3];   // backgrounds and the ship display don't count, what's drawn on them does
+    /** The first line of the game's placement hint at the refit screen's bottom right (coreui.refit.o0OO); the second is the weapon's name. */
+    static final String HINT = "Shift-click to place another";
+
+    /**
+     * What the leaves take up. Backgrounds and the ship display (over 15 percent of the panel) don't count, what's drawn
+     * on them does. Soft: the ship display's own nameless buttons (0.5.124) and labels with no text.
+     * 0.5.134: the placement hint is two labels of 300 x 15, right-aligned and empty until a weapon is picked. They span
+     * the top two cells of the second button column, so Fleet analysis and Lock never went there. With text they count
+     * as wide as the text.
+     */
+    static List<El> elements(List<UIComponentAPI> leaves, Object shipDisplay) {
+        java.util.Set<Object> hints = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (UIComponentAPI c : leaves) if (c instanceof LabelAPI && HINT.equals(((LabelAPI) c).getText()) && c.getParent() != null) hints.add(c.getParent());
+        List<El> out = new ArrayList<>();
         for (UIComponentAPI c : leaves) {
             float[] r = rect(c);
-            if (r[2] < 2f || r[3] < 2f || r[2] * r[3] > big) continue;
-            // 0.5.124: the ship display's own markers do not block the cells of the game's button grid
-            if (shipMarker(c, r)) { marks.add(r); continue; }
-            taken.add(r);
-            takenBy.add(c);
-        }
-        int grid = only != null ? 1 : autofit != null ? 2 : 0;   // the first candidates are cells of the game's button grid
-        List<float[]> cands = new ArrayList<>();
-        if (only != null) cands.add(only);
-        else if (autofit != null) {
-            // the game's button grid (Weapon groups, Autofit / Undo, Strip / Restore, Run simulation, Next w/ free OP,
-            // 3 apart): the free cell right of Autofit, then right of the button under it
-            cands.add(new float[]{autofit[0] + autofit[2] + 3f, autofit[1]});
-            cands.add(new float[]{autofit[0] + autofit[2] + 3f, autofit[1] - autofit[3] - 3f});
-            cands.add(new float[]{autofit[0] - GAP - w, autofit[1] + (autofit[3] - h) / 2f});
-            cands.add(new float[]{autofit[0] + autofit[2] - w, autofit[1] + autofit[3] + GAP});
-            cands.add(new float[]{autofit[0] + autofit[2] - w, autofit[1] - GAP - h});
-        }
-        if (only == null && op != null) {
-            cands.add(new float[]{op[0] + op[2] - w, op[1] - GAP - h});
-            cands.add(new float[]{op[0] - GAP - w, op[1] + op[3] - h});
-            cands.add(new float[]{op[0] + op[2] - w, op[1] + op[3] + GAP});
-        }
-        for (float x = panel[0] + panel[2] - w - 10f; only == null && x >= panel[0] + 10f; x -= w / 2f) {
-            cands.add(new float[]{x, panel[1] + panel[3] - h - 6f});
-            cands.add(new float[]{x, panel[1] + 6f});
-        }
-        float sw = screen(true), sh = screen(false);
-        for (int i = 0; i < cands.size(); i++) {
-            float[] at = cands.get(i);
-            float[] r = {at[0], at[1], w, h};
-            if (!inside(r, panel) || (sw > 0f && !inside(r, new float[]{0f, 0f, sw, sh}))) continue;
-            boolean free = true;
-            for (int k = 0; k < taken.size(); k++) {
-                if (!overlaps(r, taken.get(k), 2f)) continue;
-                free = false;
-                if (only != null) lastBlocker = (takenBy.get(k) == null ? "our own button" : takenBy.get(k).getClass().getSimpleName()) + " " + box(taken.get(k));
-                break;
+            if (r[2] < 2f || r[3] < 2f) continue;
+            String t = c instanceof LabelAPI ? ((LabelAPI) c).getText() : text(c);
+            boolean blank = t == null || t.trim().isEmpty();
+            boolean soft = shipMarker(c, r) || (blank && (c instanceof LabelAPI || (c instanceof ButtonAPI && under(c, shipDisplay))));
+            if (!blank && c instanceof LabelAPI && hints.contains(c.getParent())) {
+                float tw = Math.min(r[2], ((LabelAPI) c).computeTextWidth(t));
+                r = new float[]{r[0] + r[2] - tw, r[1], tw, r[3]};
             }
-            if (free && i >= grid) for (float[] o : marks) if (overlaps(r, o, 2f)) { free = false; break; }
-            if (free) return at;
+            out.add(new El(r, c.getClass().getSimpleName() + (blank ? "" : " \"" + t.replace('\n', ' ') + "\"") + " " + box(r), soft));
         }
-        return null;
+        return out;
     }
 
-    /** What kept the last single-spot check from fitting (class and rectangle), for the log. */
-    static String lastBlocker;
+    /** c is inside panel (up the parents). */
+    static boolean under(UIComponentAPI c, Object panel) {
+        if (panel == null) return false;
+        UIComponentAPI p = c.getParent();
+        for (int i = 0; p != null && i < 20; i++, p = p.getParent()) if (p == panel) return true;
+        return false;
+    }
+
+    /**
+     * The spots for the buttons, in order. First the free cells of the game's button grid (Weapon groups, Autofit / Undo,
+     * Strip / Repair, Run simulation, Next w/ free OP, Change s-mods, 3 apart): the column right of Autofit, then the one
+     * right of that. Soft elements don't block those. The buttons left over go together in one block: above the grid, left
+     * of Autofit, by the OP readout, or along the panel's edges. Without room for the block, Fleet analysis is left out
+     * first (the Optimize fleet panel links to it).
+     */
+    static Plan plan(float[] panel, List<El> els, float[] op, float[] autofit, float w, float h, List<String> ids, float sw, float sh) {
+        Plan p = new Plan();
+        float[] screen = sw > 0f ? new float[]{0f, 0f, sw, sh} : null;
+        List<El> solid = new ArrayList<>();
+        float big = 0.15f * panel[2] * panel[3];
+        for (El e : els) if (e.r[2] * e.r[3] <= big) solid.add(e);
+        List<String> left = new ArrayList<>(ids);
+        float dx = w + 3f, dy = h + 3f;
+        if (autofit != null) {
+            float x1 = autofit[0] + autofit[2] + 3f, y0 = autofit[1];
+            for (float[] c : new float[][]{{x1, y0}, {x1, y0 - dy}, {x1 + dx, y0}, {x1 + dx, y0 - dy}, {x1 + dx, y0 - 2f * dy}, {x1, y0 - 2f * dy}}) {
+                if (left.isEmpty()) break;
+                float[] r = {c[0], c[1], w, h};
+                String by = !inside(r, panel) || (screen != null && !inside(r, screen)) ? "the screen's edge" : blocker(r, solid, false);
+                if (by == null) {
+                    p.at.put(left.remove(0), c);
+                    solid.add(new El(r, "our own button", false));
+                } else p.taken.add("(" + Math.round(c[0]) + ", " + Math.round(c[1]) + ") by " + by);
+            }
+        }
+        while (!left.isEmpty()) {
+            int n = left.size();
+            for (float[] a : anchors(panel, op, autofit, w, h)) {
+                for (int across = 0; across < (n > 1 ? 2 : 1); across++) {
+                    float bw = across == 1 ? n * dx - 3f : w, bh = across == 1 ? h : n * dy - 3f;
+                    // an anchor is the corner the block grows from: a[2], a[3] say which side of it the block lies on
+                    float[] r = {a[2] > 0f ? a[0] : a[0] - bw, a[3] > 0f ? a[1] : a[1] - bh, bw, bh};
+                    if (!inside(r, panel) || (screen != null && !inside(r, screen)) || blocker(r, solid, true) != null) continue;
+                    for (int i = 0; i < n; i++) p.at.put(left.get(i), across == 1 ? new float[]{r[0] + i * dx, r[1]} : new float[]{r[0], r[1] + (n - 1 - i) * dy});
+                    return p;
+                }
+            }
+            if (!left.remove(ANALYSE)) left.remove(left.size() - 1);
+        }
+        return p;
+    }
+
+    /** Corners a block of buttons can grow from: x, y, then 1 or -1 for right or left of x and above or below y. */
+    static List<float[]> anchors(float[] panel, float[] op, float[] autofit, float w, float h) {
+        List<float[]> out = new ArrayList<>();
+        if (autofit != null) {
+            float x0 = autofit[0], dx = w + 3f, y = autofit[1] + autofit[3] + 3f;
+            for (float up = 0f; up <= 120f; up += 6f) for (int col = 2; col >= 0; col--) out.add(new float[]{x0 + col * dx, y + up, 1f, 1f});
+            out.add(new float[]{x0 - GAP, autofit[1] + autofit[3], -1f, -1f});
+        }
+        if (op != null) {
+            out.add(new float[]{op[0] + op[2], op[1] - GAP, -1f, -1f});
+            out.add(new float[]{op[0] - GAP, op[1] + op[3], -1f, -1f});
+            out.add(new float[]{op[0] + op[2], op[1] + op[3] + GAP, -1f, 1f});
+        }
+        for (float x = panel[0] + panel[2] - 10f; x >= panel[0] + 10f + w; x -= w / 2f) {
+            out.add(new float[]{x, panel[1] + panel[3] - 6f, -1f, -1f});
+            out.add(new float[]{x, panel[1] + 6f, -1f, 1f});
+        }
+        return out;
+    }
+
+    /** The first element within 2 units of r (its name), or null; soft ones only when asked for. */
+    static String blocker(float[] r, List<El> els, boolean softToo) {
+        for (El e : els) if ((softToo || !e.soft) && overlaps(r, e.r, 2f)) return e.name;
+        return null;
+    }
 
     /**
      * A marker on the ship display: a button with no text, square, 40 to 60 units a side (weapon slots and module
@@ -289,20 +303,7 @@ public class JAOScreenButton implements EveryFrameScript {
         return Math.abs(r[2] - r[3]) < 1f && r[2] >= 40f && r[2] <= 60f;
     }
 
-    /** "Order fleet weapons", with "Optimize fleet" under it when two. */
-    CustomPanelAPI make(float w, float h, boolean two) {
-        float ph = two ? 2f * h + 3f : h;
-        CustomPanelAPI p = Global.getSettings().createCustom(w, ph, new BaseCustomUIPanelPlugin() {
-            @Override public void buttonPressed(Object id) { pressed(id); }
-        });
-        TooltipMakerAPI t = p.createUIElement(w, ph, false);
-        addButton(t, OPEN, "Order fleet weapons", w, h, 0f);
-        if (two) addButton(t, OPTIMIZE, "Optimize fleet", w, h, h + 3f);
-        p.addUIElement(t).inTL(0f, 0f);
-        return p;
-    }
-
-    /** One button on its own (Optimize fleet or Fleet analysis away from the stack). */
+    /** One button in its own panel. */
     CustomPanelAPI single(float w, float h, String id, String label) {
         CustomPanelAPI p = Global.getSettings().createCustom(w, h, new BaseCustomUIPanelPlugin() {
             @Override public void buttonPressed(Object pressedId) { pressed(pressedId); }
@@ -428,13 +429,10 @@ public class JAOScreenButton implements EveryFrameScript {
     private JAOOverlayPanel shown;
 
     void remove() {
-        for (CustomPanelAPI b : new CustomPanelAPI[]{button, button2, button3, button4}) {
-            try { if (b != null && refit != null) refit.removeComponent(b); } catch (Throwable ignored) { }
+        for (CustomPanelAPI b : ours) {
+            try { if (refit != null) refit.removeComponent(b); } catch (Throwable ignored) { }
         }
-        button = null;
-        button2 = null;
-        button3 = null;
-        button4 = null;
+        ours.clear();
         lockButton = null;
     }
 
@@ -458,7 +456,7 @@ public class JAOScreenButton implements EveryFrameScript {
         StringBuilder b = new StringBuilder();
         int n = 0;
         for (UIComponentAPI c : leaves) {
-            if (!(c instanceof ButtonAPI)) continue;
+            if (!(c instanceof ButtonAPI) || shipMarker(c, rect(c))) continue;
             if (n++ >= 24) { b.append(" ..."); break; }
             String t = text(c);
             b.append(n > 1 ? ", " : "").append('"').append(t == null ? "" : t.replace('\n', ' ')).append("\" ").append(box(rect(c)));

@@ -1,5 +1,11 @@
 # Patch notes
 
+## 0.5.134 - 2026-12-15
+
+- Refit screen: Fixed Fleet analysis and Lock this ship sitting in separate corners or missing. The four buttons fill two columns right of Autofit. Reported by Miiira.
+- Refit screen: Buttons with no free cell in those columns go together in one block above the button grid.
+- Log: The placement line names what takes each cell that was tried.
+
 ## 0.5.133 - 2026-12-13
 
 - Autofit: The preview of an Optimal fit runs in steps of about 8 ms a frame. The preview shows the current loadout and a progress line until the fit is ready.
