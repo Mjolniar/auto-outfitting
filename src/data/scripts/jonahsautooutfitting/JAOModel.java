@@ -383,6 +383,32 @@ final class JAOModel {
         /** 0.5.98: this missile with its guidance off (JaydeePiracy Dumb-fire Conversion), made once; this when unguided. */
         private W straight;
 
+        /** 0.5.140: this PD weapon under PD Assault Conversion, kept for the last damage multiplier asked. */
+        private W assault;
+        private float assaultMult;
+
+        /**
+         * 0.5.140 (SWP_PDConversion): no PD role, damage x mult, hit strength +50% on top, non-missile base range +25%
+         * (PDCDamageDealtMod, PDCWeaponRangeMod). Weapons without the PD hint stay as they are.
+         */
+        W assault(float mult) {
+            if (!pd || wing || hullmod) return this;
+            W c = assault;
+            if (c != null && assaultMult == mult) return c;
+            try {
+                c = (W) super.clone();
+            } catch (CloneNotSupportedException e) {
+                return this;
+            }
+            c.pd = false; c.pdOnly = false; c.pdAlso = false; c.straight = null; c.assault = c;
+            c.armorHit = armorHit(this) * mult * 1.5f;
+            c.dps *= mult; c.hit *= mult; c.pool *= mult; c.poolRate *= mult; c.burst *= mult; c.burstDps *= mult;
+            if (cls != MIS) c.range *= 1.25f;
+            assaultMult = mult;
+            assault = c;
+            return c;
+        }
+
         W straight() {
             if (!(guided || guidedPoor)) return this;
             if (straight == null) {
@@ -404,6 +430,8 @@ final class JAOModel {
         boolean beam, soft, pd, pdOnly, pdAlso, strike, guided, guidedPoor, fireWhenInefficient, wing, interceptor, bomber;
         /** Wings: W_FIGHTER / W_BOMBER / W_INTERCEPTOR / W_SUPPORT. */
         int wingRole;
+        /** 0.5.140: wings: the spec's tags (Ship.wingTags). */
+        java.util.Set<String> wingTags = java.util.Collections.emptySet();
         /** Wings with range 0: they stay with the carrier and don't count as ranged wings (0.5.60). */
         boolean homeWing;
         /** Wings: share of their firepower that can shoot missiles and fighters (Broadsword's machine guns), for PD. */
@@ -637,6 +665,16 @@ final class JAOModel {
         float bandLow, bandHigh, bandMinus;
         /** 0.5.98: missile turn rate -100% or less (JaydeePiracy Dumb-fire Conversion): guided missiles fly straight. */
         boolean unguided;
+        /** 0.5.140: PD Assault Conversion (Ship and Weapon Pack): guns with the PD hint fire as main guns at this damage; 0 = off. */
+        float pdAssault;
+        /** 0.5.140: value of the wings with a tag x this (systems and hullmods for one kind of wing): {tag, mult}. */
+        List<Object[]> wingTags = java.util.Collections.emptyList();
+
+        float deck(W w) {
+            float m = deck;
+            for (Object[] t : wingTags) if (w.wingTags.contains((String) t[0])) m *= (Float) t[1];
+            return m;
+        }
         /** Systems (0.5.47): point defense need x this (flak, flares); share of the fight the weapons are off (flux shunts). */
         float pdNeedMult = 1f, noFire;
         /** RAT Chronos (0.5.46): non-missile base range capped at 500/600/700 by size, then every base range x0.8. */
@@ -678,7 +716,7 @@ final class JAOModel {
             s.phaseCost = phaseCost; s.eqAdd = eqAdd; s.eqCap = eqCap;
             s.lidarBig = lidarBig; s.efSmall = efSmall; s.efMedium = efMedium; s.efCap = efCap;
             s.pairCap = pairCap; s.pairDiss = pairDiss; s.misTime = misTime; s.misTimeCap = misTimeCap; s.missedBack = missedBack;
-            s.bandLow = bandLow; s.bandHigh = bandHigh; s.bandMinus = bandMinus; s.unguided = unguided;
+            s.bandLow = bandLow; s.bandHigh = bandHigh; s.bandMinus = bandMinus; s.unguided = unguided; s.pdAssault = pdAssault; s.wingTags = wingTags;
             return s;
         }
     }
@@ -940,7 +978,7 @@ final class JAOModel {
     static final String[] SIZE_NAMES = {"SMALL", "MEDIUM", "LARGE"}, CLS_NAMES = {"BALLISTIC", "ENERGY", "MISSILE"}, SLOT_NAMES = {"BALLISTIC", "ENERGY", "MISSILE", "HYBRID"};
 
     /**
-     * 0.5.98: a weapon_range selector, parts joined by +: size:, type: (the weapon), mount:HARDPOINT or TURRET, slot:
+     * 0.5.98: a weapon_range selector, parts joined by +: size:, type:, beam:YES or NO (the weapon), mount:HARDPOINT or TURRET, slot:
      * (BALLISTIC, ENERGY, MISSILE, HYBRID) and slotsize: (the mount). Mount parts fail when the mount is unknown.
      */
     static boolean selects(String sel, W w, Fit f) {
@@ -951,6 +989,7 @@ final class JAOModel {
             switch (k) {
                 case "size": if (w.size < 0 || w.size > 2 || !v.equals(SIZE_NAMES[w.size])) return false; break;
                 case "type": if (w.cls < 0 || w.cls > 2 || !v.equals(CLS_NAMES[w.cls])) return false; break;
+                case "beam": if (w.beam != v.equals("YES")) return false; break; // 0.5.140
                 case "mount": if (f == null || f.hardpoint != v.equals("HARDPOINT")) return false; break;
                 case "slot": if (f == null || f.slotType < 0 || f.slotType > 3 || !v.equals(SLOT_NAMES[f.slotType])) return false; break;
                 case "slotsize": if (f == null || f.slotSize < 0 || f.slotSize > 2 || !v.equals(SIZE_NAMES[f.slotSize])) return false; break;
@@ -970,6 +1009,21 @@ final class JAOModel {
             if (st == f.w) continue;
             if (out == null) out = new ArrayList<>(fits);
             Fit g = new Fit(st, f.hardpoint, f.cover, f.front, f.bear);
+            g.slotType = f.slotType; g.slotSize = f.slotSize;
+            out.set(i, g);
+        }
+        return out == null ? fits : out;
+    }
+
+    /** 0.5.140: the fits with their PD weapons converted (Ship.pdAssault). */
+    static List<Fit> assaultPd(List<Fit> fits, float mult) {
+        List<Fit> out = null;
+        for (int i = 0; i < fits.size(); i++) {
+            Fit f = fits.get(i);
+            W c = f.w.assault(mult);
+            if (c == f.w) continue;
+            if (out == null) out = new ArrayList<>(fits);
+            Fit g = new Fit(c, f.hardpoint, f.cover, f.front, f.bear);
             g.slotType = f.slotType; g.slotSize = f.slotSize;
             out.set(i, g);
         }
@@ -1159,6 +1213,12 @@ final class JAOModel {
     static void applySystem(Ship s, String what, float mult, float uptime, float sysUp) {
         float share = clamp(uptime, 0f, 1f) * Math.max(0f, sysUp);
         float eff = Math.max(0.05f, 1f + (mult - 1f) * share);
+        if (what.startsWith("WINGTAG=")) {
+            List<Object[]> l = new ArrayList<>(s.wingTags);
+            l.add(new Object[]{what.substring(8).trim(), eff});
+            s.wingTags = l;
+            return;
+        }
         int us = what.indexOf('_');
         String kind = us < 0 ? what : what.substring(0, what.lastIndexOf('_'));
         String cls = us < 0 ? "" : what.substring(what.lastIndexOf('_') + 1);
@@ -1173,6 +1233,8 @@ final class JAOModel {
                 break;
             case "RANGE_PCT": for (int c : classes(cls)) s.rangePct[c] += mult * share; break;
             case "RANGE_FLAT": for (int c : classes(cls)) s.rangeFlat[c] += mult * share; break;
+            // 0.5.140: systems that refill the magazines of guns: extra magazines a fight, as MIS_RELOAD
+            case "AMMO": if (cls.equals("BAL")) s.ammoBal *= 1f + mult * share; else if (cls.equals("ENE")) s.ammoEn *= 1f + mult * share; break;
             case "REGEN": s.regenBal *= eff; s.regenEn *= eff; break;
             case "MIS_RELOAD": s.ammoMult *= 1f + mult * share; break;
             case "WING": if (cls.equals("REFIT")) s.deck /= eff; else s.deck *= eff; break;
@@ -1187,7 +1249,9 @@ final class JAOModel {
             case "MISSED": if (cls.equals("BACK")) s.missedBack = clamp(s.missedBack + mult * share, 0f, 1f); break;
             case "NET_HARDPOINT": s.lidarHp *= eff; break;
             case "NET_NONSMALL": s.lidarBig *= eff; break;
-            case "PD": if (cls.equals("NEED")) s.pdNeedMult *= eff; break;
+            case "PD": if (cls.equals("NEED")) s.pdNeedMult *= eff; else if (cls.equals("ASSAULT")) s.pdAssault = mult; break;
+            // 0.5.140: non-beam PD range (uaf_enhanced_pd sets it in combat only)
+            case "RANGE": if (cls.equals("PD")) s.pdMult *= eff; break;
             case "NET_OTHER": s.lidarOther *= eff; break;
             // hullmod combat effects (0.5.49, jao_rules combat): damage taken, armor repair
             case "TAKEN":
@@ -1223,6 +1287,7 @@ final class JAOModel {
     /** Score with an optional breakdown map (for the debug log). */
     static float evaluate(Ship s, List<Fit> fits, Params p, Map<String, Float> out) {
         if (!s.hullmodWeapons.isEmpty()) fits = withHullmodWeapons(s, fits);
+        if (s.pdAssault > 0f) fits = assaultPd(fits, s.pdAssault);
         if (s.unguided) fits = straightMissiles(fits);
         if (s.misTime > 0f) {
             float t = Math.min(s.misTimeCap, s.misTime * missilesPerSecond(s, fits, p));
@@ -1236,7 +1301,7 @@ final class JAOModel {
             Eff x = new Eff();
             float rof = w.wing || w.hullmod || w.noClassMods ? 1f : s.rofMult[w.cls];
             // wings fly from this ship's deck: its refit time, replacement rate and engagement range (deckFactor)
-            float dm = w.wing ? s.deck : w.hullmod ? 1f : (w.noClassMods ? 1f : s.dmgMult[w.cls]) * (w.beam ? s.beamDmgMult : 1f);
+            float dm = w.wing ? s.deck(w) : w.hullmod ? 1f : (w.noClassMods ? 1f : s.dmgMult[w.cls]) * (w.beam ? s.beamDmgMult : 1f);
             // High Scatter Amplifier's +10% beam damage is in beamDmgMult already (0.5.59: it was counted twice)
             float base = w.wing ? w.dps : chargedDps(w, s, p.fightSeconds);
             float fluxScale = w.dps > 0f ? base / w.dps : 1f;
@@ -2046,7 +2111,7 @@ final class JAOModel {
             W w = f.w;
             if (w.wing) continue;
             float fl = w.flux * (w.noClassMods ? 1f : s.fluxMult[w.cls] * s.rofMult[w.cls]) * (w.beam ? s.beamFluxMult : 1f);
-            load += w.pd ? 0.5f * fl : fl;
+            load += w.pd && s.pdAssault <= 0f ? 0.5f * fl : fl;
         }
         // the AI vents only in safe windows long enough to empty its flux, and never with a missile inbound, so AI ships
         // want dissipation past their load before capacity (0.5.11, research ai_behaviour_1106 SF-2: 1.25, was 1.1)

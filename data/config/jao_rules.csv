@@ -10,7 +10,7 @@ kind,id,value,note
 #                  cargo; removed from cargo and storage), never_add_ui (hullmod UI tag: hullmods with it are never added),
 #       min_size (hullmod id or pattern -> smallest hull size it's worth on: FRIGATE, DESTROYER, CRUISER, CAPITAL_SHIP),
 #       not_on_phase (hullmod id or pattern: never put on phase hulls),
-#       removed_by (built-in hullmod id or pattern -> hullmods its script removes when the ship is shown, split by ;; never added to hulls that have it),
+#       removed_by (built-in hullmod id or pattern -> hullmods its script removes when the ship is shown, split by ;; never added to hulls that have it; id@hull|hull = on those hulls only; !hullmod = kept),
 #       never_use (weapon id or pattern the Optimal fit never picks; the setting "Never use these weapons" adds to it),
 #       role (hull id or pattern -> Skirmisher, Flanker, Brawler, Line, Anchor, Carrier, Battle carrier, Support, Phase, Missile boat, Civilian)
 #       never_smod (hullmod id or pattern the mod never builds in as an s-mod; the player still can),
@@ -704,10 +704,10 @@ system_speed,zea_dawn_charge_drive,45,"Charge Drive (Bixi): a BurnDriveStats scr
 combat,quantum_damper7s,TAKEN_ARMOR:0.25:0.03,"Quantum Damper: armor damage taken x0.25 while overloaded at or below 0.75 hard flux level (Quantum_damper7s javap: getArmorDamageTakenMult 0.25, getHardFluxLevel 0.75, isOverloaded). Share 0.03 (judgment: part of the overload time in a 90 s fight)."
 combat,quantum_damper7s,TAKEN_HULL:0.25:0.03,Quantum Damper: hull damage taken x0.25 in the same window (getHullDamageTakenMult 0.25).
 combat,vice_adaptive_temporal_shell,TIME:1.1:1,"Adaptive Temporal Shell: getTimeMult x1.1 in applyEffectsAfterShipCreation (TIME_ACCELERATION_BONUS 10), which the scratch member never shows. Shield damage taken x1.25 stays in the stats as the drawback."
-combat,valk_peakfire,ROF_BE:1.2:0.25:NOSMOD=valk_peakfire,"Archon Tuning - Peakfire: ballistic and energy rate of fire +20% once a timer of 0.1 x peak CR time fills while non-PD guns fire (valk_PeakFire javap: getPeakCRDuration, 0.1, 0.2). Share 0.25 (judgment: 18-72 s to fill on Valkyrian hulls, drains at half rate)."
-combat,valk_peakfire,FLUXSHOT_BE:0.8:0.25:NOSMOD=valk_peakfire,Archon Tuning - Peakfire: ballistic and energy flux cost -20% in the same window.
-combat,valk_peakfire,ROF_BE:1.2:0.5:SMOD=valk_peakfire,"Archon Tuning - Peakfire s-mod: timer x0.5 (isSMod, 0.5). Share 0.5 (judgment)."
-combat,valk_peakfire,FLUXSHOT_BE:0.8:0.5:SMOD=valk_peakfire,Archon Tuning - Peakfire s-mod: flux cost -20% in the same window.
+combat,valk_peakfire,ROF_BE:1.2:0.5:NOSMOD=valk_peakfire,"Archon Tuning - Peakfire: ballistic and energy rate of fire +20%, growing with a timer of 0.1 x peak time (valk_PeakFire: +1 a second while a non-PD gun fires, -0.5 otherwise). Average progress over 90 s at 70% firing on 300 to 720 s hulls: 0.5"
+combat,valk_peakfire,FLUXSHOT_BE:0.8:0.5:NOSMOD=valk_peakfire,"Archon Tuning - Peakfire: ballistic and energy weapon flux cost -20%, growing with a timer of 0.1 x peak time (valk_PeakFire: +1 a second while a non-PD gun fires, -0.5 otherwise). Average progress over 90 s at 70% firing on 300 to 720 s hulls: 0.5"
+combat,valk_peakfire,ROF_BE:1.2:0.75:SMOD=valk_peakfire,"Archon Tuning - Peakfire s-mod: ballistic and energy rate of fire +20%, growing with a timer of 0.05 x peak time (valk_PeakFire: +1 a second while a non-PD gun fires, -0.5 otherwise). Average progress over 90 s at 70% firing on 300 to 720 s hulls: 0.75"
+combat,valk_peakfire,FLUXSHOT_BE:0.8:0.75:SMOD=valk_peakfire,"Archon Tuning - Peakfire s-mod: ballistic and energy weapon flux cost -20%, growing with a timer of 0.05 x peak time (valk_PeakFire: +1 a second while a non-PD gun fires, -0.5 otherwise). Average progress over 90 s at 70% firing on 300 to 720 s hulls: 0.75"
 obtainable,IndEvo_cryoartillery,,Industrial Evolution research project blueprint (ResearchProjectTemplateRepo)
 obtainable,IndEvo_degrader,,Industrial Evolution research project blueprint (ResearchProjectTemplateRepo)
 obtainable,IndEvo_causalitygun,,Industrial Evolution research project blueprint (ResearchProjectTemplateRepo)
@@ -747,3 +747,164 @@ obtainable,armaa_prodromos_wing,,"Arma Armatura battle armor (rare_bp, 4 OP)"
 obtainable,armaa_pa_mid_wing,,"Arma Armatura battle armor (rare_bp, 4 OP)"
 vent_flux,rat_exogrid,5;rat_exo_experimental,"RAT Exogrid: a vent adds 5 dissipation (ExogridHullmod takes 5 back for each vent), 10 with the experimental upgrade"
 never_add,kheinvertedomegafractalpilot,,Khe AI Core Fighter Uplink: deployment points +20% for about 10% wing value
+# 0.5.140 (2026-12-16): items the 0.5.139 pass left without a value
+# launches (weapon id -> wing id;wings in flight on average): the weapon counts as that many of the wing
+combat,swp_pdconversion,PD_ASSAULT:1.25:1,PD Assault Conversion (SWP_PDConversion): guns with the PD hint deal +25% damage with +50% hit strength at +25% range and lose the PD role (setPD false on every weapon); their OP is +1/2/4 in the stats
+combat,uaf_enhanced_pd,RANGE_PD:1.05:1:FRIGATE,"UAF Enhanced PD: non-beam PD range x1.05, set in advanceInCombat"
+combat,uaf_enhanced_pd,RANGE_PD:1.1:1:DESTROYER,"UAF Enhanced PD: non-beam PD range x1.1, set in advanceInCombat"
+combat,uaf_enhanced_pd,RANGE_PD:1.2:1:CRUISER,"UAF Enhanced PD: non-beam PD range x1.2, set in advanceInCombat"
+combat,uaf_enhanced_pd,RANGE_PD:1.3:1:CAPITAL_SHIP,"UAF Enhanced PD: non-beam PD range x1.3, set in advanceInCombat"
+launches,sotf_barbmount,sotf_barb_wing;0.3,"Barb-class Drone Launcher: 4 craft in all, 2 at a time, no reload; a craft lasts about 27 s (from the replicator's 10 craft for 3 in flight), so 1.2 in flight over 90 s; the Barb wing has 4"
+launches,sotf_barbrail,sotf_barb_wing;0.75,"Barb-class Drone Replicator: 4 craft +1 per 15 s, up to 4 at a time; about 3 in flight; the Barb wing has 4"
+launches,sotf_nettlerail,sotf_nettle_wing;1.5,"Nettle-class Drone Replicator: 4 craft +1 per 15 s, up to 4 at a time; about 3 in flight; the Nettle wing has 2"
+# 0.5.140 (2026-12-16): built-in hullmods and systems the 0.5.139 pass had not read
+combat,vice_combat_injector,SPEED:1.2:0.3,+20 speed while the ship system is active on ~100 speed Aggressor hulls; judgment 30% system uptime (+6%)
+combat,tahlan_daemoncore,TIME:1.075:1,time x(1 + 0.25 x missing hull); judgment average 30% missing hull over a fight
+combat,tahlan_daemoncore,RANGE_PCT_BE:-7.5:1,ballistic and energy range x(1 - 0.25 x missing hull); same judgment
+combat,tahlan_daemoncore,SPEED:1.15:1,"speed +50 x (1 - flux level/0.5): full at 0 flux, none at 50%; judgment +15 on ~100 speed hulls"
+hull_regen,uaf_supercap_engineering,0.001;20,"UAF supercapitals: 20 hull a second up to 30% of max hull, only after 3 s of zero-flux boost (uaf_supercapEngineeringListener); 0.1% of a ~20000 hull"
+combat,tahlan_daemonarmor,ARMOR_REGEN:0.1:0.25,"armor cells +10% of max a second; stops 2 s after hits, while venting or phased, x0.5 overloaded (javap DaemonArmor); judgment 25% of the fight"
+combat,uaf_reflective_armor_ii,TAKEN_ALL:0.9:1,15% of tracked projectiles reflected (dice 0-10 below 1.5); beams and missiles not counted (judgment 0.9)
+weapon_range,diableavionics_mountBI,type:BALLISTIC+beam:NO=200;type:ENERGY+beam:NO=200,Diable built-in Dampened Mounts: DiableRangeModifier +200 base range to non-beam ballistic and energy weapons
+combat,tahlan_knightrefit,TIME:1.12:1,"Great Houses refit: time +10% always, +30% below 30% hull (javap KnightRefit); judgment 10% of the fight below 30% hull"
+combat,zea_edf_builtin,DMG_BEM:1.3:0.4,Elysian coronal capacitor: up to +30% damage at full charge; non-PD weapon flux drains it (judgment average charge 0.4)
+combat,zea_edf_builtin,ROF_BEM:1.3:0.4,Elysian coronal capacitor: up to +30% rate of fire; same judgment
+combat,zea_edf_builtin,SPEED:1.3:0.4,Elysian coronal capacitor: up to +30% speed; same judgment
+combat,disgusting_resilience,TAKEN_ARMOR:0.85:1,"AotD module: ballistic shots 35% chance x0.55, missiles 25% chance x0 on unshielded hits; judgment ballistic and missile 60% of the damage"
+combat,disgusting_resilience,TAKEN_HULL:0.85:1,as above
+combat,sotf_sierrasconcord,TIME:1.1:1,Sierra's Concord: time x1.1 (x1.15 for the player's ship with the synergy)
+combat,A_S-F_DerelictWarburn,FLUXSHOT_BEM:0.925:1,weapon flux -20% x hull lost/0.8; judgment 30% hull lost
+combat,A_S-F_DerelictWarburn,TIME:2.5:0.2,Warburn: time up to x2.5 for 0.5 s per 1% hull lost after 4 s armed (judgment 20% of the fight)
+combat,A_S-F_DerelictWarburn,ROF_BAL:0.5:0.2,ballistic rate x0.5 while the Warburn time is on
+combat,A_S-F_DerelictWarburn,ROF_MIS:0.5:0.2,missile rate x0.5 while the Warburn time is on
+combat,A_S-F_DerelictWarburn,SPEED:0.4:0.2,speed x0.4 while the Warburn time is on
+combat,A_S-F_DerelictWarburn,TAKEN_ALL:0.85:0.2,"armor, hull and EMP damage taken -5% to -25% while on"
+combat,uaf_melodyEngine,FLUXSHOT_BEM:0.8:0.4:+uaf_special_edge_capacitor_retrofit,with Edge Capacitor Retrofit above 50% flux: weapon flux -20% (judgment 40% of the fight)
+combat,uaf_melodyEngine,DMG_BEM:1.05:0.4:+uaf_special_edge_capacitor_retrofit,same: damage +5%
+combat,uaf_melodyEngine,TAKEN_SHIELD:1.15:0.4:+uaf_special_edge_capacitor_retrofit,same: shield damage taken x1.15
+combat,tahlan_noname,TIME:1.2:1,Lifeless Systems: time x1.2 always (NoName.advanceInCombat)
+combat,rat_seraphs_grace,ROF_BEM:1.2:0.6,"Saving Grace: +1% rate of fire per stack, 1 stack per 100 armor and hull damage, 15 s, max 20; judgment 12 stacks average"
+combat,rat_seraphs_grace,FLUXSHOT_BEM:0.8:0.6,Saving Grace: -1% weapon flux per stack; same judgment
+combat,rat_seraphs_grace,TAKEN_ALL:0.8:0.6,"Saving Grace: -1% armor, hull, shield and EMP damage taken per stack; same judgment"
+combat,rat_seraphs_grace,SPEED:1.2:0.6,Saving Grace: +1% speed per stack; same judgment
+combat,A_S-F_plasmaTapShields,SPEED:0.7:0.5,Plasma-tap Shields: speed x0.7 after 1 s of shield up; judgment shield up half the fight
+combat,disgusting_resilience2,TAKEN_ARMOR:0.72:1,"AotD armor module: ballistic shots 90% chance x0.55, missiles 25% chance x0; judgment ballistic and missile 60% of the damage"
+combat,disgusting_resilience2,TAKEN_HULL:0.72:1,as above
+combat,na_helical,SPEED:1.25:0.7,"Helical Drive: zero-flux boost at any flux while the system is ready; judgment +50 on ~200 speed, system ready 70% of the fight"
+removed_by,rat_abyssal_threat,shrouded_mantle;shrouded_thunderhead;shrouded_lens;fragment_swarm;secondary_fabricator;fragment_coordinator,"RAT Symbiosis (Prayer, Saint): removes hullmods tagged shrouded and these three in applyEffectsBeforeShipCreation"
+weapon_range,roider_holisticStab,slot:BALLISTIC+size:MEDIUM=100;slot:HYBRID+size:MEDIUM=100,"Roider Holistic Gyro-Stabilizers (Cyclops): RangefinderRangeModifier(0, 100, 900); the 900 cap is not modeled"
+combat,sotf_sirensconcord,TIME:1.1:1,Siren's Concord: time x1.1 always
+combat,sotf_eidolonsconcord,TIME:1.1:1,Eidolon's Concord: time x1.1 always
+combat,uaf_reflective_armor,TAKEN_ALL:0.85:1,Reflecta: 20% of tracked projectiles reflected; beams and missiles not counted (judgment 0.85)
+wing_mult,uaf_adaptive_elite_command,1.1,"UAF Mooparia: fighter hull +20%, speed +20, replacement loss x0.8 with a wing operation hullmod while the module lives (judgment)"
+combat,uaf_proto_gh_engineering,TIME:1.15:0.4,Auroran Temporal Drive: time +15% at 50% flux or more; judgment 40% of the fight
+hull_regen,uaf_proto_gh_engineering,0.002;12,adds the uaf_auroranEngineering listener: same values as the uaf_auroranEngineering row
+combat,uaf_casemate_mounts_ii,ROF_BE:1.1:1:SMOD=uaf_casemate_mounts_ii,Casemate Mounts s-mod: ballistic and energy rate of fire +10% while any turret weapon is fitted
+combat,armaa_variableUnit,ROF_BE:1.5:0.5:HULL=armaa_guardual,GuarDual fighter mode: ballistic and energy rate of fire +50%; judgment half the fight
+combat,armaa_variableUnit,ROF_BE:1.1:0.5:HULL=armaa_guardual_bs,GuarDual heavy fighter mode: ballistic and energy rate of fire +10%; judgment half the fight
+combat,armaa_variableUnit,DMG_BE:1.5:0.5,GuarDual mech mode: ballistic and energy damage +50%; judgment half the fight
+combat,armaa_variableUnit,TAKEN_ARMOR:0.5:0.5,GuarDual mech mode: armor damage taken x0.5
+combat,armaa_variableUnit,TAKEN_SHIELD:1.25:0.5,GuarDual fighter mode: shield damage taken +25% (bs +43%)
+combat,armaa_variableUnit,SPEED:0.5:0.5,GuarDual mech mode: speed x0.5 (bs x0.55)
+removed_by,armaa_variableUnit,converted_hangar;cargo_expansion;additional_crew_quarters;fuel_expansion;additional_berthing;auxiliary_fuel_tanks;expanded_cargo_holds;surveying_equipment;recovery_shuttles;operations_center;expanded_deck_crew;combat_docking_module;roider_fighterClamps,GuarDual BLOCKED_HULLMODS
+combat,tahlan_daemonphasearmor,ARMOR_REGEN:0.1:0.25,"Daemon phase armor: same DaemonArmor listener as tahlan_daemonarmor (10% a second, judgment a quarter of the fight)"
+combat,tahlan_admechrefit,DMG_ENE:1.3:0.5,AdMech Refit: energy damage up to x1.3 with flux; judgment flux level 0.5
+combat,tahlan_admechrefit,ROF_ENE:0.7:0.5,AdMech Refit: energy rate of fire down to x0.7 with flux
+combat,tahlan_admechrefit,DMG_BAL:1.15:0.5,AdMech Refit: ballistic damage up to x1.15 with flux
+combat,tahlan_admechrefit,ROF_BAL:0.85:0.5,AdMech Refit: ballistic rate of fire down to x0.85 with flux
+combat,A_S-F_UndyingMalice,TIME:1.3:0.6,"Undying Malice: time +50% per 100 charge, 1 charge per 100 damage dealt; judgment 60 charge for 60% of the fight"
+combat,A_S-F_AdaptiveSystems,TIME:1.2:1,"Adaptive Systems: time +10% always, +25% x flux level, +45% x missing hull; judgment flux 0.4"
+combat,A_S-F_AdaptiveSystems,SPEED:0.9:1,Adaptive Systems: speed x(1 - 0.15 x flux - 0.2 x hull ratio); judgment
+combat,A_S-F_BerzeliusHullmod,ROF_BAL:0.85:1,Berzelius: ballistic rate of fire x0.85 always (advanceInCombat)
+combat,A_S-F_BerzeliusHullmod,TIME:3:0.15,Berzelius: time up to x3 after hull loss charges the timer; judgment 15% of the fight
+combat,A_S-F_BerzeliusHullmod,ROF_BAL:0.5:0.15,Berzelius: ballistic rate of fire x0.5 during the time boost
+combat,A_S-F_BerzeliusHullmod,SPEED:0.5:0.15,Berzelius: speed x0.5 during the time boost
+combat,rat_raphaels_grace,ROF_BEM:1.2:0.6,"Raphael's Grace: +1% rate of fire per stack, max 30; judgment 12 stacks average"
+combat,rat_raphaels_grace,FLUXSHOT_BEM:0.8:0.6,Raphael's Grace: -1% weapon flux per stack; same judgment
+combat,rat_raphaels_grace,TAKEN_ALL:0.8:0.6,Raphael's Grace: -1% damage taken per stack; same judgment
+combat,rat_raphaels_grace,SPEED:1.2:0.6,Raphael's Grace: +1% speed per stack; same judgment
+removed_by,rat_apheidas_hullmod,shrouded_mantle;shrouded_thunderhead;shrouded_lens;fragment_swarm;secondary_fabricator;fragment_coordinator,RAT Apheidas: removes hullmods tagged shrouded or fragment
+bay_wings,uaf_isenoria_manual_override,uaf_wing_m_rafflesya;uaf_wing_m_rafflesya_ii,"UAF Isenoria: wing 0 set to a Rafflesya every refit, bays forced to 1"
+removed_by,uaf_isenoria_manual_override,converted_fighterbay,UAF Isenoria: removes Converted Fighter Bay
+combat,uaf_casemate_mounts,ROF_BE:1.2:1:SMOD=uaf_casemate_mounts,Casemate Mounts s-mod: ballistic and energy rate of fire +20% while any turret weapon is fitted
+combat,uaf_supercap_core_novaeria,WING_DMG:1.15:1,Novaeria core: fighters +5% damage per fitted wing; judgment 3 wings
+combat,yunru_damp_turtle,CAP:0.7:1,Yunru Turtle: AI vents at 70% flux
+combat,yunru_damp_turtle,TAKEN_ARMOR:0.33:0.1,Yunru Turtle: armor damage taken x0.33 while venting; judgment 10% of the fight
+combat,yunru_damp_turtle,TAKEN_HULL:0.33:0.1,Yunru Turtle: hull damage taken x0.33 while venting
+combat,beamcoat,TAKEN_ALL:0.875:1,"Beam Coat: beam damage taken x(0.7 - 0.4 x flux); judgment flux 0.5, beams 25% of incoming"
+combat,armaa_karma,ROF_BE:1.3:0.2,Karma: ballistic and energy rate +30% x karma; judgment 20% of the fight at full
+combat,armaa_karma,FLUXSHOT_BE:0.4:0.2,Karma: weapon flux x(1 - 0.6 x karma)
+combat,armaa_karma,SPEED:1.3:0.2,Karma: speed +30% x karma
+combat,tahlan_fluxcatalyst,DMG_BE:4:1,Flux Catalyst: energy and ballistic damage x3 to x5 with flux; judgment flux 0.45
+combat,tahlan_fluxcatalyst,FLUXSHOT_BE:3:1,Flux Catalyst: energy and ballistic flux x3
+combat,tahlan_outcast_engineering,TIME:1.1:1,Outcast Engineering: time +10% always
+combat,tahlan_outcast_engineering,TAKEN_ARMOR:0.9:1,Outcast Engineering: armor damage taken x(1 - 0.3 x level); judgment flux 0.5
+combat,tahlan_outcast_engineering,TAKEN_HULL:0.9:1,"Outcast Engineering: hull damage taken, same"
+weapon_range,tahlan_fieldharmoniser,size:SMALL+type:BALLISTIC+beam:NO=200;size:SMALL+type:ENERGY+beam:NO=200;size:MEDIUM+type:BALLISTIC+beam:NO=100;size:MEDIUM+type:ENERGY+beam:NO=100,"Field Harmoniser (Raven Phantom): non-beam small +200, medium +100 base range; beams get 0 in game"
+combat,vice_temporal_shell,TIME:1.1:1,Vice Mokosh: time x1.1 set after ship creation
+combat,vice_converted_drone_carrier,WING_REFIT:100:1:-converted_hangar&-vice_adaptive_drone_bay,"Vice Nephos: the added bay is effectively off without Converted Hangar or Adaptive Drone Bay (refit x100, regain x0)"
+removed_by,vice_onslaught_hull,hbi,Vice Onslaught LG: removes Heavy Ballistics Integration after ship creation
+combat,swp_elyon,CAP:1.15:1,Elyon Core: flux capacity +2 x missing hull; judgment 40% hull missing (+720 on 5000)
+combat,tahlan_10pctCritChance,DMG_BEM:1.2:1,Ten Percent Crit Chance: projectiles 10% chance x3 damage; beams excluded (no class for non-beam energy)
+removed_by,roider_midas_armor,*,"Roider MIDAS armor modules: removeOldHullmods clears every hullmod but roider_midas_armor on each ship creation, then copies the parent hull's hullmods (ModuleMIDAS)"
+wing_mult,uaf_supercap_module_novaeria,1.15,UAF Novaeria hangar sections: fighters +5% damage to every target per fitted wing (applyEffectsToFighterSpawnedByShip); 3 bays = +15%
+combat,tahlan_ewarsuite,DMG_BEM:1.1:0.9,"Nightwatch EWAR Suite (EWARSuiteEffectScript): enemies within 2000 su take x1.1 shield, armor and hull damage; judgment 90% of fire on targets inside 2000 su"
+wing_mult,tahlan_ewarsuite,1.1,Nightwatch EWAR Suite: enemies within 2000 su deal x0.67 damage to fighters (EWARSuiteEffectScript); judgment
+combat,tahlan_helaltar,TAKEN_ALL:0.9:1:+tahlan_daemoncore,"Hel Altar (HelAltarEffectScript): daemon ships within 2000 su, itself included, take x0.9 shield, armor and hull damage"
+combat,tahlan_helaltar,PD_NEED:0.67:1:+tahlan_daemoncore,"Hel Altar: x1.5 damage to missiles and fighters for daemon ships within 2000 su, itself included; same PD work with 1/1.5 the guns"
+removed_by,swp_arcade,safetyoverrides;converted_hangar,SWP Arcade (Super Hyperion): removes Safety Overrides and Converted Hangar unless s-modded (BLOCKED_HULLMODS)
+wing_mult,uaf_royal_arithmetic_sys,1.24,"UAF Royal Arithmetic System (Neuxoria AI, 6 bays): fighters +4% damage to every target per fitted wing, up to +24% (applyEffectsToFighterSpawnedByShip)"
+removed_by,swp_linkedhull@swp_cathedral_*|swp_wall_left|swp_wall_right,adaptiveshields;auxiliarythrusters;unstable_injector;SCY_lightArmor;ecm;nav_relay;operations_center;recovery_shuttles;additional_berthing;augmentedengines;auxiliary_fuel_tanks;efficiency_overhaul;expanded_cargo_holds;hiressensors;militarized_subsystems;surveying_equipment;converted_fighterbay;converted_hangar;expanded_deck_crew;TSC_converted_hangar;roider_fighterClamps,Ship and Weapon Pack linked hulls: the script strips these from the modules only (SWP_LinkedHull BLOCKED_OMNI and BLOCKED_OTHER)
+removed_by,tbj_LinkedHull@tbj_neptune_seg_*|tbj_overslaught_left|tbj_overslaught_right,auxiliarythrusters;ecm;nav_relay;operations_center;recovery_shuttles;additional_berthing;augmentedengines;auxiliary_fuel_tanks;efficiency_overhaul;expanded_cargo_holds;hiressensors;militarized_subsystems;surveying_equipment,There Be Juggernauts linked hulls: the script strips these from the modules only (tbj_LinkedHull BLOCKED_OTHER)
+removed_by,uw_linkedhull@uw_palace_*,frontshield;adaptiveshields;auxiliarythrusters;unstable_injector;ecm;nav_relay;operations_center;recovery_shuttles;additional_berthing;augmentedengines;auxiliary_fuel_tanks;efficiency_overhaul;expanded_cargo_holds;hiressensors;militarized_subsystems;surveying_equipment;converted_fighterbay,Underworld Palace: the script strips these from the modules only (UW_LinkedHull BLOCKED_SHIELDS and BLOCKED_OTHER)
+combat,diableavionics_universaldecksExtra,WINGTAG=wanzer:1.5:1,"Wanzer Gantry: every wanzer wing flies one craft more (WanzerGantry setExtraDeploymentLimit): x2 for wings of 1, x1.5 of 2, x1.33 of 3"
+combat,na_slowmissiles,ROF_MIS:0.83:1,Nightcross missile penalty: missile rate x(1 - 0.35 x share of missiles in synergy slots) (NA_SlowMissiles ROF_PENALTY 0.65); half the share
+removed_by,uaf_supercap_module_slv,*;!reinforcedhull;!armoredweapons;!heavyarmor;!turretgyros;!solar_shielding;!blast_doors;!recovery_shuttles;!expanded_deck_crew;!magazines;!autorepair;!fluxbreakers;!uaf_special_edge_capacitor_retrofit;!uaf_special_emergency_automated_assistance,UAF Solvernia modules: the script removes every hullmod outside its list of 13
+removed_by,uaf_supercap_module_novaeria,*;!reinforcedhull;!armoredweapons;!heavyarmor;!turretgyros;!solar_shielding;!blast_doors;!recovery_shuttles;!expanded_deck_crew;!magazines;!autorepair;!fluxbreakers;!uaf_special_edge_capacitor_retrofit;!uaf_special_emergency_automated_assistance;!eccm;!ecm;!uaf_light_wing_operation;!uaf_super_heavy_wing_operation;!uaf_reserve_wing_operation,UAF Novaeria modules: the script removes every hullmod outside its list
+system_speed,dpl_plasma_injector,51,"Plasma Injector (Sousaphone): max speed +80 x (1 + flux level) in IN and ACTIVE (dpl_PlasmaInjectorStats); 0.5/5/0.5, cooldown 5: 5.5 of 11 s = 0.5 x 0.85; +120 at half flux = 51"
+system_speed,edshipyard_steam_drive,44,"Steam Drive (Newfoundland): SteamDriveStats max speed +125 x level in IN and ACTIVE, kept through OUT; toggle 5/-/5, cooldown 5; turn rate x(1 - level) so the AI burns straight: share 0.35 (judgment)"
+system_speed,edshipyard_steam_drive_hell,47,"Hell Steam Drive (Helltrain): SteamDriveHellStats +135 x level, same states; share 0.35 (judgment)"
+system_speed,zea_edf_plasmafighters,58,"Plasma Fighters (Kiyohime): PlasmaFightersStats max speed +125 flat in IN and ACTIVE; 0.5/4/1, 2 charges +0.1 a second: 11 uses x 4.5 s / 90 = 0.55 x 0.85 = 0.47"
+system_speed,rat_prayer_system,44,"Prayer burn (Prayer): PrayerShipSystem toggle, max speed +125 x level; BURN_DRIVE_TOGGLE AI share 0.35 (judgment)"
+system_speed,A_S-F_floggerBurn,50,Flogger Burn (Superlasher): ASF_floggerBurnStats max speed x3 +180 = +460 at 140 speed; 9.2 uses x 1.25 s / 90 = 0.128 x 0.85 = 0.109
+system_speed,A_S-F_scragBurn,26,"Scrag Burn (Scrag, Gravesend P, Dunnock LP): max speed x3 +160 = +320 to +420; 6.5 uses x 1.1 s / 90 = 0.079 x 0.85 = 0.068: 22 to 29"
+system_speed,A_S-F_temporalBurn_nebel,50,Temporal Burn (Nebel): speed +280 at time x2.5 (time not counted); 6.5 uses x 3 s / 90 = 0.22 x 0.85 = 0.18
+system_speed,diableavionics_transit2,39,"Transit (Versant): toggle, speed +130; transform AI share 0.3 (judgment)"
+system_speed,JYD_ramdrive,70,"Ram Drive (Irksome, Rambunctious): toggle, speed +400; share 0.35 (judgment as toggle burns); held at 70: the toggle burns run straight in (burndrive is 55)"
+system_speed,kheburndrive,70,"Khe Burn Drive (Vanguard): speed +800 in IN and ACTIVE; 2/4/1, cooldown 20: 5 of 27 s = 0.185 x 0.85 = 0.157; held at 70: the toggle burns run straight in (burndrive is 55)"
+system_speed,zea_dawn_flare_burn,47,Flare Burn (Linggui): speed +600 in IN and ACTIVE; 11 uses x 0.75 s / 90 = 0.092 x 0.85 = 0.078
+system_speed,zea_dusk_subspace_glide,31,"Subspace Glide (Funayurei): speed +100 flat in IN and ACTIVE; 1/3/2, cooldown 5: 4 of 11 s = 0.36 x 0.85 = 0.31"
+system_speed,le_surge,53,Surge drive: +500 for 1.25 of 10 s x 0.85
+system_speed,tania_dysis_drive,53,Dysis drive: +250 at half flux; 3 of 12 s x 0.85
+system_speed,tania_dysis_drive_blood_stork,53,Same script as tania_dysis_drive
+system_speed,tania_dysis_jets,23,Dysis jets: +75 at half flux; 2.5 of 7 s x 0.85
+system_speed,na_afterburners,69,Afterburners: +300 forward; 7.5 uses x 3.25 s / 90 x 0.85
+system_speed,na_plasmasurge2,48,Plasma surge: +293 at half flux; 15.5 uses x 1.125 s / 90 x 0.85
+system_speed,na_singdrive,37,Singularity drive toggle: +105 x 0.35
+system_speed,hypercharge7s,70,Hypercharger toggle: +250 x 0.35; held at 70: the toggle burns run straight in (burndrive is 55)
+system_speed,SKR_attitudejets,21,Attitude jets: +100; 11.2 uses x 2 s / 90 x 0.85
+system_speed,SKR_boost,57,Boost: +200; 12 uses x 2.5 s / 90 x 0.85
+system_speed,SKR_burn,18,Burn toggle: +50 x 0.35
+system_speed,SKR_ram,33,Ram: +510 for 2 of 26 s x 0.85
+system_speed,swp_punisherjets,45,"Punisher jets: +250; 58 for cruisers, 31 for capitals (regen 0.075)"
+system_speed,swp_victoryjets,35,Victory jets toggle: +100 x 0.35
+system_speed,uw_inferniumdrive,65,Infernium drive: +380; 3.35 of 16.8 s x 0.85
+system_speed,uaf_rim_breaker_jets,18,Rim breaker jets: +50; 5 of 12 s x 0.85
+system_speed,uaf_royalBurn,31,Royal burn: +400; 11 uses x 0.75 s / 90 x 0.85
+system_speed,uaf_royalJets,15,Royal jets: +50; 4 of 11 s x 0.85
+system_speed,valk_chargingjets,39,Charging jets: +125; 4 of 11 s x 0.85
+system_speed,valk_inferniumdrive,70,Infernium drive toggle: +400 x 0.35; held at 70: the toggle burns run straight in (burndrive is 55)
+system_speed,yunru_spearcharge,70,Spear charge toggle: +200 x 0.35
+system_speed,armaa_havocDrive,30,Havoc drive: 424 speed-seconds a use; 7.4 uses / 90 x 0.85
+system_speed,armaa_rampagedrive2,70,Rampage drive toggle: +200 (frigate) x 0.35
+system_speed,tahlan_auxthrusters,30,Aux thrusters: +50; 12 uses x 5.25 s / 90 x 0.85
+system_speed,tahlan_boostthruster,27,Boost thruster: +80 forward; 5.5 of 14 s x 0.85
+system_speed,tahlan_cavalrycharge,66,Cavalry charge: +500; 2.5 of 16 s x 0.85
+system_speed,tahlan_crusherdrive,31,Crusher drive: +200; 4.5 of 25 s x 0.85
+system_speed,tahlan_helcrusherdrive,38,Hel crusher drive: +300; 3.2 of 21.4 s x 0.85
+system_speed,tahlan_inertialessdrive,18,Inertialess drive: +100; 12 uses x 1.625 s / 90 x 0.85
+system_speed,tahlan_infernalcharge,27,Infernal charge: +150; 4 of 19 s x 0.85
+system_speed,tahlan_raiderjets,28,Raider jets: +100; 3.25 of 10 s x 0.85
+system_speed,tahlan_raidestjets,54,Raidest jets: +300 forward; 12 uses x 1.6 s / 90 x 0.85
+system_speed,tahlan_stormdrive,59,Storm drive: +500; 1.25 of 9 s x 0.85
+system_speed,tahlan_vectorshift,18,Vector shift: +100; 12 uses x 1.625 s / 90 x 0.85

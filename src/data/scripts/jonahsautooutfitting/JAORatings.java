@@ -201,7 +201,41 @@ public class JAORatings {
         w.crCost = JAOCompat.plagueCost(w.id);
         w.prior = prior(w.id);
         applyEffects(w);
+        launcher(w, rulesOf("launches"));
         return w;
+    }
+
+    /**
+     * 0.5.140: a weapon that launches craft (jao_rules launches: weapon id -> wing id;wings in flight on average): worth
+     * that many of the wing, no flux and none of the ship's weapon bonuses (Secrets of the Frontier's Barb and Nettle).
+     */
+    static void launcher(JAOModel.W w, List<String[]> rows) {
+        for (String[] r : rows) {
+            if (!r[1].equals(w.id)) continue;
+            try {
+                String[] p = r[2].split(";");
+                FighterWingSpecAPI spec = JAOFleetPlan.wingSpec(p[0].trim());
+                if (spec == null) return;
+                launches(w, wing(spec), Float.parseFloat(p[1].trim()));
+            } catch (Throwable t) {
+                Global.getLogger(JAORatings.class).warn("Auto Outfitting: can't read the launches row of " + w.id, t);
+            }
+            return;
+        }
+    }
+
+    static void launches(JAOModel.W w, JAOModel.W wing, float wings) {
+        w.cls = JAOModel.ENE;
+        w.noClassMods = true;
+        w.dps = wing.dps * wings;
+        w.hit = wing.hit;
+        w.dmg = wing.dmg;
+        w.pd = wing.pd;
+        w.pdOnly = w.pdAlso = w.strike = w.beam = w.soft = w.guided = w.guidedPoor = false;
+        w.flux = w.pool = w.poolRate = w.burst = w.burstDps = 0f;
+        w.range = Math.max(1000f, wing.range);
+        w.homing = true; // the craft fly to the target themselves
+        w.ammoMax = w.regen = w.cycle = 0f;
     }
 
     /** The missile's behavior spec (MIRV, DEM ...), or null. */
@@ -362,6 +396,7 @@ public class JAORatings {
         // range-0 wings stay with the carrier (0.5.60: the 1000 floor above had made JAOModel's home-wing rule dead)
         w.homeWing = spec.getRange() <= 0f;
         w.wingRole = r.role;
+        if (spec.getTags() != null) w.wingTags = new java.util.HashSet<>(spec.getTags());
         w.interceptor = r.role == JAOModel.W_INTERCEPTOR;
         w.bomber = r.role == JAOModel.W_BOMBER;
         w.dmg = r.dmg;

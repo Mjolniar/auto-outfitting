@@ -297,7 +297,7 @@ damper_omega,FLUXSHOT_BEM,0.5,0.2,Damper Field Omega: FLUX_USE_MULT 0.5 on balli
 temporalshell,TIME,3.0,0.39,"Temporal Shell (Scarab, Tesseract and 15 mod hulls): TemporalShellStats ship time 1 + 2 x level squared (lines 10, 45-52); 4/10/2, cooldown 10: same timing and formula as the jdp_temporalshell row"
 class:com.fs.starfarer.api.impl.combat.TemporalShellStats,TIME,3.0,0.39,"Copies of Temporal Shell: roider_temporalshell, roider_slaveTemporalShell, swp_timeaccelerator (0.5/3/0.5, cooldown 1, 3 charges +0.1 a second: 12 uses x 3.33 s / 90 x 0.85 = 0.38)"
 diableavionics_temporalshell,TIME,3.0,0.25,"Diable Temporal Shell (Pandemonium MK1, Virtuous Brawler): vanilla TemporalShellStats; 0.5/3/0.5, cooldown 1.5, 2 charges +0.066 a second: 7.9 uses x 3.33 s / 90 = 0.29 x 0.85"
-entropyamplifier,DMG_BEM,1.5,0.35,"Entropy Amplifier (Afflictor and 14 mod hulls): EntropyAmplifierStats DAM_MULT 1.5 on the target's hull, armor, shield and EMP damage taken (line 23, 95-98); 0.5/10/1, cooldown 10: 10.75 of 21.5 s = 0.5 x 0.85 = 0.42; 0.35 used because only fire on the marked target gains (judgment)"
+entropyamplifier,DMG_BEM,1.5,0.42,"Entropy Amplifier (Afflictor and 14 mod hulls): EntropyAmplifierStats DAM_MULT 1.5 on the target's hull, armor, shield and EMP damage taken (line 23, 95-98); 0.5/10/1, cooldown 10: 10.75 of 21.5 s = 0.5 x 0.85 = 0.42, on the ship's own target"
 ix_reactor_overcharge,DMG_BEM,1.5,0.36,"Reactor Overcharge IX (Firebird IX/TW, Tigershark IX, Conflux TW): ReactorOvercharge (IX) DAMAGE_BONUS 50 percent to every target size, fighters and missiles (line 21, 43-45); 0.25/8/0.25, cooldown 11: 8.25 of 19.5 s = 0.42 x 0.85; max speed +80 not valued"
 vice_reactor_overcharge,DMG_BEM,1.75,0.3,"Reactor Overcharge ET (Tigershark EX): ReactorOvercharge (vice) DAMAGE_BONUS 75 (line 17, 35-40); 0.25/6/0.25, cooldown 11: 6.25 of 17.5 s = 0.36 x 0.85"
 tahlan_temporalcoordinator,TIME,1.5,0.29,"Temporal Coordinator (Timeless, Nameless): TemporalCoordinatorStats TIME_MULT 1.5 on the ship and its fighters (line 18, 33, 50); 0.5/6/0.5, cooldown 12: 6.5 of 19 s = 0.34 x 0.85; DAMAGE_MULT is declared and unused"
@@ -313,13 +313,13 @@ SKR_temporalshell,TIME,4.5,0.31,"SEEKER Temporal Shell (Onyx): SKR_temporalshell
 jdp_radiators,TIME,3.0,0.43,"Radiators (Marlin): jdp_Radiators ship time 1 + 2 x level (lines 17, 61); 5/10/5, cooldown 10: 10 + 5 = 15 of 30 s = 0.5 x 0.85"
 dpl_eternal_instant,NOFIRE,1.0,0.32,"Eternal Instant (Silence): noFiring TRUE; 1/6/2, cooldown 15: 9 of 24 s = 0.375 x 0.85"
 dpl_eternal_instant,DISS,5.0,0.25,"Eternal Instant: dpl_EternalInstantStats ship time 1 + 10 x level squared (lines 11, 45-52) with weapons off, so only dissipation gains; 6 + 3 x 0.33 = 7 of 24 s = 0.29 x 0.85; counted as x5: a ship dissipates at most the flux it has (judgment)"
-zea_edf_fortress_flux_converter,TAKEN_SHIELD,0.1,0.25,"Fortress Flux Converter (Ryujin): FortressFluxConverterStats shield damage taken x(1 - 0.9 x level), upkeep 0 (lines 9, 13-15); 0.25/2.5/0.25, 2 charges +0.1 a second: 11 uses x 2.75 s / 90 = 0.34 x 0.75 (judgment as a damper)"
-zea_edf_fortress_flux_converter,NOFIRE,1.0,0.25,Fortress Flux Converter: noFiring TRUE; same uptime
+zea_edf_fortress_flux_converter,TAKEN_SHIELD,0.1,0.29,"Fortress Flux Converter (Ryujin): FortressFluxConverterStats shield damage taken x(1 - 0.9 x level), upkeep 0 (lines 9, 13-15); 0.25/2.5/0.25, 2 charges +0.1 a second: 11 uses x 2.75 s / 90 = 0.34 x 0.85. FortressFluxConverterAI uses it at 25% soft flux or when it saves 20 to 30% of the flux capacity"
+zea_edf_fortress_flux_converter,NOFIRE,1.0,0.29,Fortress Flux Converter: noFiring TRUE; same uptime
 uaf_syncoreFocus,RANGE_PCT_ENE,10,0.37,"Syncore Focus (Maisya): uaf_syncoreFocus energy range x1.1, energy damage x1.05, energy rate of fire x1.05 (decompiled line 15-17, fields 1.1/1.05/1.05); 0/15/5, cooldown 20: 17.5 of 40 s = 0.44 x 0.85"
 uaf_syncoreFocus,DMG_ENE,1.05,0.37,Syncore Focus: energy damage x1.05
 uaf_syncoreFocus,ROF_ENE,1.05,0.37,Syncore Focus: energy rate of fire x1.05
-ii_commandcenter,WING_DMG,1.33,0.4,"Command Center (Ardea, Matriarch): II_CommandCenterStats cycles REFIT, SPEED, ATTACK modes; ATTACK gives own fighters damage +33% (ATTACK_DAMAGE_INCREASE, line 55, 441-443); elite package adds +25% fighter rate of fire, not valued. Mode share 0.4 is a judgment"
-ii_commandcenter,WING_REFIT,0.75,0.4,"Command Center REFIT mode: fighter refit time x0.75 and replacement rate loss x0.75 (line 50-52, 312-314); mode share 0.4 judgment"
+ii_commandcenter,WING_DMG,1.33,0.85,"Command Center (Ardea, Matriarch): ATTACK mode gives own fighters damage +33% (II_CommandCenterStats line 55, 441-443). II_CommandCenterAI picks ATTACK whenever over half of the fighters in reach of the target are near it, so the fighters' damage is dealt in that mode; 0.85 for its 0.5 s ramps and the pull-back"
+ii_commandcenter,WING_REFIT,0.75,0.15,"Command Center REFIT mode: fighter refit time x0.75 (line 50-52, 312-314). II_CommandCenterAI picks it only while less than a third of the fighters fly, or when pulled back"
 valk_boostrefit,WING_REFIT,0.66,0.43,"Boost Refit (Yoshura VI): valk_BoostRefit BOOST_REFIT_FACTOR 0.66 on fighter refit time (javap); 0.5/15/0.5, cooldown 15: 15.5 of 31 s = 0.5 x 0.85"
 A_S-F_temporalBurn,NOFIRE,1.0,0.25,"Temporal Burn (Ilgryps): toggle burn with noFiring TRUE; 1.5/4/1, cooldown 8; the burn AI uses it for movement (judgment 0.25 of the fight)"
 A_S-F_temporalBurn,TAKEN_ARMOR,0.75,0.25,"Temporal Burn: hull, armor and EMP damage taken x(1 - 0.25 x level) (ASF_temporalBurnStats DAMAGE_REDUCTION 0.25, line 18 and end of apply)"
@@ -329,3 +329,141 @@ emp,PD_NEED,0.85,1.0,"EMP Emitter (Omen, Shade and 17 mod hulls): arcs at missil
 emp,NOFIRE,1.0,0.15,EMP Emitter: noFiring TRUE for 0.5/4/0.5 with cooldown 3; used when missiles or fighters close in (judgment 0.15)
 CFT_empburst,PD_NEED,0.9,1.0,"CFT EMP Burst (Bawley, Bolster, Clipper, Collier, Danube, Knarr): EMP type system, 0.5/2/0.5, cooldown 3 (judgment)"
 CFT_empburst,NOFIRE,1.0,0.08,CFT EMP Burst: noFiring TRUE for 3 s a use (judgment 0.08)
+# 0.5.140 (2026-12-16): the systems the 0.5.139 pass had not read
+dpl_emergency_deployment,WINGTAG=dpl_wing,1.25,0.4,"Emergency Deployment: one more craft for 30 s in wings tagged dpl_wing (3 to 6 craft, so x1.17 to x1.33); 30 of 63 s x 0.85"
+dpl_fast_replacement,WINGTAG=dpl_anomaly_drone,1.3,1.0,"Fast Replacement: the anomaly fighter (1 craft, 25 s refit) is replaced at once, every 63 s; about 25 of 90 s saved"
+na_forgevats2,AMMO_ENE,2.1,1.0,Forge Vats (Nightcross): each use refills half the magazine of energy and synergy mounts (NA_ForgeVats2); one use every 18 s x 0.85 = 4.2 uses
+SKR_reload,AMMO_ENE,3.0,1.0,"Energy reload (SEEKER Keeper): refills energy weapons under a quarter of their ammo (AMMO_RELOAD, minFractionToReload 0.25), every 10 s; 4 refills of 3/4 of a magazine"
+swp_ammoloader,ROF_BAL,1.25,0.85,"Ammo Loader (Vindicator): FAST_RELOAD cuts the running cooldown of ballistic weapons past half of it; 3 charges +0.1 a second = 12 uses in 90 s, about 2 s of fire each"
+jdp_phasecloak,NOFIRE,1.0,0.18,"Phase Cloak as the ship system (Jaydee Piracy): 2.75 of 13 s x 0.85, weapons off while phased"
+jdp_phasecloak,TAKEN_ALL,0.0,0.18,"Phase Cloak as the ship system (Jaydee Piracy): 2.75 of 13 s x 0.85, no damage taken while phased"
+rat_raphael_system,NOFIRE,1.0,0.34,"Raphael's phase cloak as the ship system: 11 uses x 3.3 s / 90 x 0.85, weapons off while phased"
+rat_raphael_system,TAKEN_ALL,0.0,0.34,"Raphael's phase cloak as the ship system: 11 uses x 3.3 s / 90 x 0.85, no damage taken while phased"
+sotf_concordshift,NOFIRE,1.0,0.35,"Concord Shift: phase cloak as the ship system; 11 uses x 3.35 s / 90 x 0.85, weapons off while phased"
+sotf_concordshift,TAKEN_ALL,0.0,0.35,"Concord Shift: phase cloak as the ship system; 11 uses x 3.35 s / 90 x 0.85, no damage taken while phased"
+tahlan_phasebreaker,NOFIRE,1.0,0.25,"Phase Breaker: phase cloak as the ship system; 6.5 uses x 4.1 s / 90 x 0.85; own damage x1.5 in the window is not used (weapons off), weapons off while phased"
+tahlan_phasebreaker,TAKEN_ALL,0.0,0.25,"Phase Breaker: phase cloak as the ship system; 6.5 uses x 4.1 s / 90 x 0.85; own damage x1.5 in the window is not used (weapons off), no damage taken while phased"
+tempestas_cloak7s,NOFIRE,1.0,0.25,"Tempestas Cloak (Stella Tempestas): phase cloak as the ship system, toggle up to 22 s with a defensive AI; 0.25 as for the other phase cloaks, weapons off while phased"
+tempestas_cloak7s,TAKEN_ALL,0.0,0.25,"Tempestas Cloak (Stella Tempestas): phase cloak as the ship system, toggle up to 22 s with a defensive AI; 0.25 as for the other phase cloaks, no damage taken while phased"
+yunru_sover,DISS,2.0,0.35,Safety Override toggle (Correspondent): dissipation x2 while on; share 0.35 as the toggle burns; its range cut past 450 has no kind
+A_S-F_entropyamplifier,DMG_BEM,1.5,0.23,"Entropy Amplifier (Ecumenist): vanilla EntropyAmplifierStats DAM_MULT 1.5; 0.5/5/1, cooldown 15: 5.75 of 21.5 s = 0.27 x 0.85 = 0.23"
+diableavionics_capacitors,TAKEN_SHIELD,0.1,0.2,"Diable shield system (Polar V, Sleet, Rime, Tidal): Diableavionics_shieldStats shield damage taken x(1 - 0.9 x level), upkeep 0; 0.1/3/0.1, cooldown 10: 3.1 of 13.2 s = 0.235 x 0.85; weapons can fire"
+diableavionics_damperwave,TAKEN_ARMOR,0.33,0.07,"Damper Wave (Ashfall, Brisk, Frostbite P, Coanda): Diableavionics_damperWaveStats DAMAGE_RESISTANCE 0.33 in IN and ACTIVE, back to 1 over OUT 1 s; 3 charges +0.05 a second: 7.5 uses x 1.0 full-effect s / 90 = 0.083 x 0.85"
+diableavionics_damperwave,TAKEN_HULL,0.33,0.07,Damper Wave: as above for hull
+diableavionics_damperwave,NOFIRE,1.0,0.11,Damper Wave: noFiring TRUE; 7.5 uses x 1.5 s / 90 = 0.125 x 0.85
+diableavionics_draftrepairs,NOFIRE,1.0,0.1,"Draft repairs (Draft): toggle, noFiring TRUE, armor and hull damage taken +100% while on; share of the fight is a judgment"
+diableavionics_fastRefit,WING_REFIT,1.5,0.26,"Fast Refit (Fractus): Diableavionics_fastRefitStats getFighterRefitTimeMult modifyPercent +50 x level, so refit time x1.5 as written; 1/13/1, cooldown 30: 14 of 45 s = 0.31 x 0.85"
+diableavionics_quantumimpulse,PD_NEED,0.6,0.38,"Quantum Impulse (Derecho, ECM modules): enemy missiles within 2000 are turned and flamed out; 1/8/1, cooldown 10: 9 of 20 s = 0.45 x 0.85 (judgment 0.6)"
+dpl_phase_lightning,PD_NEED,0.85,1.0,"Phase Lightning (Flute, Trumpet): EMP type system, range 600, 200 energy + 300 EMP; noFiring not set; judgment as emp"
+edshipyard_gravitygun,DMG_BEAM,2.0,0.8,"Gravity Gun (Riptide): GravityGunShipSystem beam damage x2 from the first OUT after a full 4 s charge (line 93), never unmodified (line 177 only clears engine damage); judgment 0.8 of the fight"
+edshipyard_wurg_overdrive,DMG_BE,1.25,0.51,"Wurg Overdrive (Wurgandal and modules): WurgOverdriveStats ballistic and energy damage +25% x level (line 224-225); toggle 5/10/5, cooldown 5: 15 of 25 s = 0.6 x 0.85"
+edshipyard_wurg_overdrive,RANGE_PCT_BE,25,0.51,Wurg Overdrive: ballistic and energy range +25% x level (line 222-223)
+edshipyard_wurg_overdrive,FLUXSHOT_BE,1.75,0.51,Wurg Overdrive: ballistic and energy flux cost +75% x level (line 226-227)
+edshipyard_wurg_overdrive,TAKEN_SHIELD,1.75,0.51,Wurg Overdrive: shield damage taken +75% while on (line 232); shield upkeep +50% (line 233)
+ix_immanence_engine_frigate,TIME,2.0,0.39,"Immanence Engine (Scarab IX): ImmanenceEngineStats ship time 1 + level squared; 4/10/2, cooldown 10: level squared averages 1/3 in the ramps, 12 of 26 s = 0.46 x 0.85"
+ix_immanence_engine_frigate,TAKEN_ALL,0.75,0.39,Immanence Engine (Scarab IX): damage taken x(1 - 0.25 x level squared)
+ii_celeritydrive,TIME,1.25,0.85,"Celerity Drive (Maximus): II_CelerityDriveStats IN 1 s at ship time 0.5 to 0.2 (3.05 s real), OUT 10 s at 1 + 4.5 x sqrt(level) (2.76 s real), cooldown 15: 26 ship s pass in 20.8 s = x1.25; uptime 0.85 for AI use. Package hullmods not modelled"
+ii_luxfinis,CAP,1.25,0.31,"Lux Finis (Adamas, Super Citadel module): II_LuxFinisStats flux capacity x1.25 while on; gauge drains in 16 s, refills in 28 s: 16 of 44 = 0.36 x 0.85. Targeting package: x1.5 and rate of fire +50% (not modelled)"
+ii_luxfinis,DISS,1.25,0.31,Lux Finis: dissipation x1.25 while on
+ii_microforge,MIS_RELOAD_BASE,1,0.85,"Micro Forge (Basileus): II_MicroForgeStats adds the base magazine to every missile weapon; 1 use, no regen; x0.85 AI use"
+ii_microforge,NOFIRE,1.0,0.08,Micro Forge: noFiring TRUE for the 7 s charge and 1 s out of one use: 8 / 90 x 0.85
+ii_shockbuster,PD_NEED,0.8,1.0,"Shock Buster (Lynx, Caesar, Tribunal Shock): 3-10 bolts and blasts of 200 at up to 10 missiles; 3 uses +1 per 12 s (judgment as canister_flak)"
+ii_shockbuster_station,PD_NEED,0.8,1.0,Shock Buster station module copy (judgment as canister_flak)
+zea_dawn_flare_wave,PD_NEED,0.9,1.0,"Flare Wave (Lushu): WEAPON type system firing zea_dawn_smartflare, 1 use +1 per 30 s (judgment as flarelauncher)"
+zea_dawn_targeting_beam,DMG_BEM,1.5,0.3,"Targeting Beam (Xuangui): TargetingBeamStats target damage taken x2 under 700 su to x1 at lidar range (line 122-124), x1.5 used; 3.25/10/0, cooldown 10: 10 of 23.25 s = 0.43 x 0.85 = 0.37; x0.83 for fire on the target only"
+zea_edf_twinshield,TAKEN_SHIELD,0.5,0.4,"Twin Shield (Seiryu): TwinShieldStats toggle, shield damage taken x(1 - level/2), arc halved (line 457-460); AI share 0.4 (judgment)"
+na_reversaldrive,NOFIRE,1.0,0.12,"Reversal Drive (Kasei): noFiring TRUE; 0.5/-/0.5, 2 charges +0.125 a second: 13 uses x 1 s / 90 x 0.85"
+na_reversaldrivesuper,NOFIRE,1.0,0.1,Reversal Drive (Mare proto): noFiring TRUE; 2 charges +0.1 a second: 11 uses x 1 s / 90 x 0.85
+rat_abyssal_skimmer,TIME,2.9,0.053,"Abyssal Skimmer (Chuul): AbyssalSkimmerShipsystem ship time 1 + 5 x level; 0.25/0.1/1, 3 charges +0.1 a second = 12 uses; 1.35 ship s in 0.465 s a use = x2.9; 12 x 0.465 / 90 x 0.85 = 0.053; averaged x1.10"
+rat_abyssal_skimmer,DISS,1.25,0.053,Abyssal Skimmer: dissipation x(1 + 0.25 level)
+rat_arkas_system,DMG_BEM,2.1,0.3,Arkas phantoms (Arkas): 2 copies of the ship's non-built-in weapons at damage x0.5 and time x1.1 for 12 s (ArkasShipsystem lines 347-400); 12 of 33.6 s = 0.36 x 0.85 (judgment)
+rat_hypatia_system,NOFIRE,1.0,0.2,"Hypatia phase dash (Hypatia): noFiring TRUE, toggle 5/-/2, cooldown 20 (judgment)"
+rat_primordial_cloak,TIME,1.5,0.26,"Primordial Cloak (Genesis Serpent): PrimordialCloakShipsystem ship time 1 + 0.5 x level (line 93-94); 1.5/6/0.5, cooldown 15: 7 of 23.5 s = 0.30 x 0.85"
+rat_primordial_cloak,DMG_BE,1.1,0.26,Primordial Cloak: ballistic and energy damage x(1 + 0.1 level) (line 114-115)
+rat_primordial_cloak,TAKEN_ALL,0.8,0.26,Primordial Cloak: shield armor and hull damage taken x(1 - 0.2 level) (line 116-118)
+rat_raguel_system,TIME,4.0,0.031,"Raguel (Raguel): RaguelShipsystem ship time 1 + 3 x level (line 107); 0.1/2/0.1, 3 charges, charges back on hits; 6 uses (judgment) x 0.55 s / 90 x 0.85; averaged x1.09"
+rat_thestia_system,WING_DMG,1.6,0.29,"Thestia aftershadows (Thestia): ThestiaShipsystem clones each own fighter with its weapons at damage x0.6 (lines 292-380); 1/10/1.5, cooldown 20: 11.25 of 32.5 s = 0.35 x 0.85"
+SKR_missileFab,MIS_RELOAD_FULL,1.0,0.85,Missile Fabricator (Clipper): SKR_missileFabEffect builds 3% of max ammo a second while on (33 s a full magazine); judgment one refill a fight x0.85
+SKR_missileFab,NOFIRE,1.0,0.31,"Missile Fabricator: noFiring TRUE while on, missiles locked at cooldown 30; 33 s / 90 x 0.85"
+SKR_timeSplitter,TIME,5.6,0.22,"Time Splitter (Hedone): SKR_timeSplitterStats ship time 1 + 9 x level squared (MAX_TIME_MULT 10); 0.5/3/0.5, cooldown 2: 4 ship s in 0.72 s; 0.72 of 2.72 s = 0.26 x 0.85; averaged x2.0"
+SKR_twinShield,TAKEN_SHIELD,0.5,0.4,"Twin Shield (Cassowary, Devotee): SKR_twinShieldStats shield damage taken x(1 - level/2) (line 400); FORTRESS_SHIELD AI toggle, share 0.4 (judgment)"
+sotf_temporalaccelerator,TIME,1.83,0.29,"Temporal Accelerator (Anapausis): ship time 2 + 0.5 per chained charge for 5 s + 3 s per charge; 3 charges +0.125 a second, regen paused while on: about 10 uses x 5.5 ship s in 3 s; 31 / 90 x 0.85"
+swp_phaseshuntdrive,PD_NEED,0.7,1.0,Phase Shunt Drive (Excelsior): removes enemy projectiles and missiles in 700 su as hard flux; 3 charges +0.25 a second (judgment)
+swp_timefield,TIME,2.24,0.18,"Time Field (Vortex): SWP_TimeFieldStats ship time 1 + 2 x level squared; 2/8/2, cooldown 20: 12 ship s in 5.37 s; 5.37 of 25.37 s x 0.85"
+swp_timefield,WING_DMG,2.24,0.18,Time Field: own fighters get the same time mult (line 112)
+stardust_harmonicwinds,WING_DMG,1.15,0.67,"Harmonic Winds (Cosmic Wind): own fighters speed +50%, engagement range +33% x level; 40.5 of 51 s x 0.85; judgment below stardust_solarwind"
+uaf_defensive_flare,PD_NEED,0.9,1.0,Defensive Flare (Exoria): 3 flares a use (judgment as uaf_flarelauncher)
+uaf_emp,PD_NEED,0.8,0.48,"EMP pulse (Eyeseau ECM modules): every 5 s, 40% of enemy missiles in 3000 su disarmed and 40% of fighters in 1500 su overloaded 1 s; 21 of 37 s x 0.85 (judgment)"
+uaf_enh_defensive_flare,PD_NEED,0.9,1.0,Enhanced Defensive Flare (Minoria and 6 hulls or modules): 3 flares a use (judgment as uaf_flarelauncher)
+uaf_entropyamplifier,DMG_BEM,1.5,0.42,"UAF Entropy Amplifier (Perwira, Akatsuzuma, Nonayen): DAM_MULT 1.5, 0.5/10/1, cooldown 10; as the vanilla entropyamplifier row"
+uaf_eyeseau_laser_tgt,DMG_BEM,1.3,0.3,"Eyeseau laser targeting modules: DAM_MULT 1.3; 0.5/5/1, cooldown 7: 5.75 of 13.5 s x 0.85 x 0.83 target-only"
+uaf_mirage_swarm,DMG_BEM,1.3,0.11,"Mirage Swarm (Ularaya prototype): uaf_mirage_swarm_stats DAM_MULT 1.3 on the locked target; 1.9/2.3/1, cooldown 24: 3.75 of 29.2 s = 0.128 x 0.85"
+uaf_rafflesya_drone,WING_DMG,1.25,0.6,Rafflesya control (Isenoria): own fighters time x1.25 while on; AI keeps it on while it has a target (judgment 0.6)
+uaf_sorceress_incantation_sequence,TIME,3.0,0.28,"Incantation Sequence (Black Sorceress): ship time 1 + 2 x level squared; 1/10/2, cooldown 20: 11 of 33 s = 0.33 x 0.85"
+armaa_afcss,DMG_BEM,1.25,0.19,"AFCSS (Kouto): armaa_AFCSStats target damage taken x1.25; 1/5/1, cooldown 20: 6 of 27 s = 0.22 x 0.85"
+armaa_awacs,DMG_BEM,1.25,0.36,"AWACS (Ceylon): armaa_AWACSSys DAM_MULT 1.25 on the marked target; 0.5/7/1, cooldown 10: 7.75 of 18.5 s = 0.42 x 0.85"
+armaa_chargeCannon,NOFIRE,1.0,0.26,"Heavy charge cannon (Guardual BS): noFiring TRUE while charging; tier 3 assumed 2.5 s charge, 8 s cooldown: 3.5 of 11.5 s x 0.85 (judgment)"
+armaa_energysurge,ROF_ENE,0.8,0.21,"Energy Surge (Einhander): EnergySurgeStats energy rate of fire x0.8; damage +25% x flux level not modelled; 0.5/6/1, cooldown 20: 6.75 of 27.5 s = 0.245 x 0.85"
+armaa_lowgradeemp,PD_NEED,0.85,1.0,"Low-grade EMP (Einhander+, Altagrave legs): EMP type, range 500, 300 EMP; judgment as emp"
+armaa_lowgradeemp,NOFIRE,1.0,0.15,"Low-grade EMP: noFiring TRUE for 0.15/1/0.15, cooldown 2; judgment as emp"
+cs_lashArray,RANGE_PCT_BE,35,1.0,"Lash Array (Threat Victus): cs_lashArray PASSIVE_RANGE_BONUS 35 while idle and cooling down, as lidararray; active part (only LARGE slots fire at x3) not modelled"
+cs_stormseye,WING_REFIT,0.33,0.2,"Storm's Eye (Hurricane): own fighter refit time x0.33 while ACTIVE; 2/12/2, cooldown 35: 12 of 51 s = 0.235 x 0.85"
+cs_stormseye,NOFIRE,1.0,0.27,Storm's Eye: noFiring TRUE; 16 of 51 s = 0.31 x 0.85
+tahlan_defformation,WING_DMG,1.3,0.56,"Defensive Formation (Hresvelgr): own fighters take damage x0.5; 0.5/10/0.5, cooldown 5: 10.5 of 16 s = 0.66 x 0.85; value x1.3 for the survival gain (judgment)"
+tahlan_strongholdshield,TAKEN_SHIELD,0.1,0.25,"Stronghold Shield (Monitor GH): StrongholdShieldStats shield damage taken x0.1, upkeep 0, arc +360; as fortressshield (judgment uptime)"
+tahlan_strongholdshield,NOFIRE,1.0,0.25,Stronghold Shield: noFiring TRUE while on; as fortressshield
+A_S-F_temporalBurn_nebel,NOFIRE,1.0,0.18,"Temporal Burn (Nebel): toggle, noFiring TRUE; 2 charges +0.05 a second: 6.5 uses x 3 s / 90 = 0.22 x 0.85"
+A_S-F_temporalBurn_nebel,TAKEN_ARMOR,0.65,0.18,"Temporal Burn: hull, armor and EMP damage taken x(1 - 0.35 x level)"
+A_S-F_temporalBurn_nebel,TAKEN_HULL,0.65,0.18,Temporal Burn: as above for hull
+diableavionics_drift,NOFIRE,1.0,0.05,"Drift (Riptide, Maelstrom, Pandemonium): noFiring TRUE over the 3 s IN at time up to x6; 7.5 uses x about 0.75 real s / 90 x 0.85"
+diableavionics_evasion,NOFIRE,1.0,0.05,"Evasion (Frostbite, Vapor): noFiring TRUE; 0.2/0.3/0.2, cooldown 8: 0.5 of 8.7 s x 0.85"
+diableavionics_evasion,TAKEN_ARMOR,0.5,0.05,Evasion: hull and armor damage taken x(1 - 0.5 x level)
+diableavionics_evasion,TAKEN_HULL,0.5,0.05,Evasion: as above for hull
+diableavionics_transit2,TAKEN_ARMOR,0.5,0.3,"Transit (Versant): toggle, armor and hull damage taken x(1 - 0.5 x level); transform AI share 0.3 (judgment)"
+diableavionics_transit2,TAKEN_HULL,0.5,0.3,Transit: as above for hull
+kheburndrive,NOFIRE,1.0,0.22,"Khe Burn Drive (Vanguard): noFiring TRUE; 2/4/1, cooldown 20: 7 of 27 s = 0.26 x 0.85"
+kol_lunge,TIME,2.0,0.085,"Lunge (Sundew, Larkspur): LungeStats time x(1 + level); 0.1/0.3/0.7, 2 charges +0.12 a second: 12.8 uses x 0.7 s / 90 x 0.85"
+zea_dawn_flare_burn,PD_NEED,0.9,1.0,"Flare Burn (Linggui): flarelauncher3 flares from each engine a use, 11 uses a fight (judgment as flarelauncher)"
+zea_dusk_phase_skip,DISS,2.0,0.15,"Phasespace Skip (Onryo, Ayakashi): PhasespaceSkip dissipation x2 while phased; 0.5/1.5/0.5, cooldown 9: 2 of 11.5 s x 0.85; time x3 not counted"
+zea_dusk_phase_skip,NOFIRE,1.0,0.15,Phasespace Skip: phased and noFiring TRUE
+zea_dusk_subspace_glide,DISS,1.5,0.35,"Subspace Glide (Funayurei): soft flux dissipation x(1 + 0.5 x level), hard flux held; 1/3/2, cooldown 5: 4.5 of 11 s x 0.85"
+nex_silverlight_dash,NOFIRE,1.0,0.17,Silverlight dash: noFiring TRUE; 6 of 30 s x 0.85
+nex_silverlight_dash,TAKEN_ARMOR,0.5,0.17,Silverlight dash: armor damage taken x0.5
+nex_silverlight_dash,TAKEN_HULL,0.5,0.17,Silverlight dash: hull damage taken x0.5
+na_gravitycatapult,NOFIRE,1.0,0.1,Gravity catapult: noFiring TRUE; 8.3 uses x 1.35 s / 90 x 0.85
+na_gravitycatapultsuper,NOFIRE,1.0,0.06,Gravity catapult (super): noFiring TRUE; 9.3 uses x 0.7 s / 90 x 0.85
+SKR_ram,NOFIRE,1.0,0.2,Ram: noFiring TRUE; 6 of 26 s x 0.85
+SKR_ram,TAKEN_ARMOR,0.1,0.13,Ram: armor damage taken x0.1; ramp-weighted 4 of 26 s x 0.85
+SKR_ram,TAKEN_HULL,0.1,0.13,Ram: hull damage taken x0.1; ramp-weighted 4 of 26 s x 0.85
+uaf_dimensional_drift,NOFIRE,1.0,0.18,Dimensional drift: noFiring TRUE; 12 uses x 1.6 s / 90 x 0.85
+uaf_dimensional_drift,TAKEN_ALL,0.0,0.18,"Dimensional drift: phased, no damage taken"
+uaf_evasive_manujet,PD_NEED,0.9,1.0,Evasive jets spawn flares near missiles; judgment as flarelauncher
+uaf_evasive_manujet,NOFIRE,1.0,0.07,Evasive jets: noFiring TRUE; 12 uses x 0.6 s / 90 x 0.85
+yunru_spearcharge,TAKEN_ARMOR,0.33,0.35,Spear charge toggle: armor damage taken x0.33 (capital); toggle share 0.35
+yunru_spearcharge,TAKEN_HULL,0.33,0.35,Spear charge toggle: hull damage taken x0.33 (capital); toggle share 0.35
+armaa_rampagedrive2,TAKEN_ARMOR,0.33,0.35,"Rampage drive: armor damage taken x0.33 (frigate), x0.5 (cruiser); 6.5 of 16 s x 0.85"
+armaa_rampagedrive2,TAKEN_HULL,0.33,0.35,"Rampage drive: hull damage taken x0.33 (frigate), x0.5 (cruiser)"
+armaa_rampagedrive2,ROF_BAL,0.5,0.35,Rampage drive: ballistic RoF x0.5
+armaa_rampagedrive2,ROF_ENE,0.5,0.35,Rampage drive: energy RoF x0.5
+tahlan_cavalrycharge,TAKEN_ARMOR,0.5,0.16,Cavalry charge: armor damage taken x0.5; 3 of 16 s x 0.85
+tahlan_cavalrycharge,TAKEN_HULL,0.5,0.16,Cavalry charge: hull damage taken x0.5
+tahlan_crusherdrive,TAKEN_ARMOR,0.5,0.15,Crusher drive: armor damage taken x0.5; 4.5 of 25 s x 0.85
+tahlan_crusherdrive,TAKEN_HULL,0.5,0.15,Crusher drive: hull damage taken x0.5
+tahlan_crusherdrive,ROF_BAL,0.5,0.15,Crusher drive: ballistic RoF x0.5
+tahlan_crusherdrive,ROF_ENE,0.5,0.15,Crusher drive: energy RoF x0.5
+tahlan_errantdrive,TIME,2.0,0.08,Errant drive: ship time x2; 0.8 of 8.1 s x 0.85
+tahlan_helcrusherdrive,TAKEN_ARMOR,0.5,0.13,Hel crusher drive: armor damage taken x0.5; 3.2 of 21.4 s x 0.85
+tahlan_helcrusherdrive,TAKEN_HULL,0.5,0.13,Hel crusher drive: hull damage taken x0.5
+tahlan_helcrusherdrive,ROF_BAL,0.5,0.13,Hel crusher drive: ballistic RoF x0.5
+tahlan_helcrusherdrive,ROF_ENE,0.5,0.13,Hel crusher drive: energy RoF x0.5
+tahlan_infernalcharge,TAKEN_ARMOR,0.33,0.18,Infernal charge: armor damage taken x0.33; 4 of 19 s x 0.85
+tahlan_infernalcharge,TAKEN_HULL,0.33,0.18,Infernal charge: hull damage taken x0.33
+tahlan_jauntdrive,NOFIRE,1.0,0.17,Jaunt drive: noFiring TRUE; 25.5 uses x 0.7 s / 90 x 0.85
+tahlan_jauntdrive,TAKEN_ALL,0.0,0.14,Jaunt drive: phased in ACTIVE
+tahlan_penetrationDrive,NOFIRE,1.0,0.13,Penetration drive: noFiring TRUE; 1.8 of 11.8 s x 0.85
+tahlan_penetrationDrive,TAKEN_ALL,0.0,0.13,Penetration drive: phased
+tahlan_shiftdrive,NOFIRE,1.0,0.09,Shift drive: noFiring TRUE; 18.5 uses x 0.5 s / 90 x 0.85
+tahlan_shiftdrive,TAKEN_ALL,0.0,0.07,Shift drive: phased in ACTIVE
+tahlan_stormdrive,TAKEN_ARMOR,0.5,0.14,Storm drive: armor damage taken x0.5; 1.5 of 9 s x 0.85
+tahlan_stormdrive,TAKEN_HULL,0.5,0.14,Storm drive: hull damage taken x0.5
+tahlan_vectorshift,TIME,1.2,0.18,Vector shift: ship time x1.2; 12 uses x 1.625 s / 90 x 0.85

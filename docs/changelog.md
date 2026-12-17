@@ -1,5 +1,15 @@
 # Patch notes
 
+## 0.5.140 - 2026-12-16
+
+- Ship systems: Fits count 121 more ship systems from the game and from mods, such as the SEEKER Time Splitter, the Tahlan drives and Yunru's Spear Charge.
+- Ship systems: Fits count how long the Entropy Amplifier, Archon Tuning - Peakfire and the Knights of Ludd Fortress Flux Converter stay active from their own scripts.
+- Ship systems: Phase cloaks used as a ship system count as time with weapons off and no damage taken.
+- Hullmods: Fits count 60 more built-in hullmods, with the hullmods they block.
+- Hullmods: Fits count PD Assault Conversion and UAF's Enhanced PD.
+- Weapons: The Secrets of the Frontier drone launchers count by the drones they keep in flight.
+- Fits: Ships with six or fewer weapon mounts compare pairs of small mounts too.
+
 ## 0.5.139 - 2026-12-16
 
 - Optimize fleet: Fixed the Cherry Vanguard getting no weapons. Civilian hulls armed and built like warships get a full fit with their modules and keep one cargo, fuel or crew hullmod.

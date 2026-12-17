@@ -407,15 +407,31 @@ final class JAOCompat {
      * jao_rules removed_by rows: built-in hullmod id (or pattern) -> hullmods its script takes off the ship when the
      * game shows it, split by ;. Planning one would leave its OP unused. 0.5.19: Tahlan's Infernalis Drives (Legio
      * hulls) removes Unstable Injector; the Silberherz cores (Stahlherz, Glanzwurf) remove Safety Overrides.
+     * 0.5.140: id@hull|hull limits a row to those hulls (linked hulls whose script strips only the modules); !id = kept
+     * (modules whose script strips everything outside a list).
      */
     static boolean removedByHull(String id, com.fs.starfarer.api.combat.ShipHullSpecAPI hull) {
         if (hull == null || id == null) return false;
-        for (String[] r : JAORatings.rules()) {
+        return removedBy(id, hull.getHullId(), hull.getBuiltInMods(), JAORatings.rules());
+    }
+
+    static boolean removedBy(String id, String hullId, java.util.Collection<String> builtIn, List<String[]> rules) {
+        for (String[] r : rules) {
             if (!r[0].equals("removed_by")) continue;
             boolean hit = false;
-            for (String m : r[2].split(";")) if (JAORatings.glob(m.trim(), id)) { hit = true; break; }
+            for (String m : r[2].split(";")) {
+                m = m.trim();
+                if (m.startsWith("!")) { if (JAORatings.glob(m.substring(1), id)) { hit = false; break; } }
+                else if (JAORatings.glob(m, id)) hit = true;
+            }
             if (!hit) continue;
-            for (String b : hull.getBuiltInMods()) if (JAORatings.glob(r[1], b)) return true;
+            int at = r[1].indexOf('@');
+            if (at >= 0) {
+                boolean here = false;
+                for (String h : r[1].substring(at + 1).split("\\|")) if (hullId != null && JAORatings.glob(h.trim(), hullId)) here = true;
+                if (!here) continue;
+            }
+            for (String b : builtIn) if (JAORatings.glob(at < 0 ? r[1] : r[1].substring(0, at), b)) return true;
         }
         return false;
     }

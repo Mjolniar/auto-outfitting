@@ -664,15 +664,19 @@ final class JAOSearch {
     }
 
     /** Candidates tried per mount in pairSwap: the best few by what each scores alone in that mount. */
-    static final int PAIR_CANDS = 4;
+    static int PAIR_CANDS = 4;
+    /** 0.5.140: ships with at most this many open mounts try pairs with their small mounts too (frigates have few others). */
+    static int PAIR_SMALL = 6;
 
     /**
-     * Tries every pair of medium and large mounts with their best PAIR_CANDS candidates each (by what each scores alone
+     * Tries every pair of medium and large mounts (small ones too on ships with few mounts) with their best PAIR_CANDS candidates each (by what each scores alone
      * in its mount, the rest as fitted) and takes the best pair that beats the current fit. Returns true if it changed.
      */
     boolean pairSwap(List<Slot> order) {
         List<Slot> big = new ArrayList<>();
-        for (Slot s : order) if (s.fixed == null && !s.bay && s.size >= 1 && !s.cands.isEmpty()) big.add(s);
+        int open = 0;
+        for (Slot s : order) if (s.fixed == null && !s.bay && !s.cands.isEmpty()) open++;
+        for (Slot s : order) if (s.fixed == null && !s.bay && (s.size >= 1 || open <= PAIR_SMALL) && !s.cands.isEmpty()) big.add(s);
         if (big.size() < 2) return false;
         Map<Slot, List<Cand>> top = new HashMap<>();
         for (Slot s : big) {
