@@ -658,8 +658,8 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     }
 
     @Override
-    public void advance(float amount) {
-        super.advance(amount);
+    void onAdvance(float amount) {
+        super.onAdvance(amount);
         if (!applying) return;
         if (job == null) { applying = false; return; }
         boolean done;
@@ -699,7 +699,7 @@ final class JAOFleetPanel extends JAOOverlayPanel {
     }
 
     @Override
-    public void buttonPressed(Object id) {
+    void onButton(Object id) {
         // 0.5.130: while the apply runs only Close answers (it finishes the apply first)
         if (applying && !"close".equals(id)) return;
         if ("close".equals(id)) {

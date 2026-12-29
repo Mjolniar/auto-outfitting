@@ -627,6 +627,8 @@ final class JAOUpgrades {
                     base[s] = fleet.scoreWithUpgrades(sp, have, q[s]);
                     baseDone[s] = true;
                     scored++;
+                    // 0.5.141: no base score, nothing bought by gain for this ship (NaN marks a cell not looked at yet)
+                    if (Float.isNaN(base[s]) || Float.isInfinite(base[s])) Arrays.fill(gain[s], -1f);
                     return;
                 }
                 float with, qNow = q[s] > 0f ? q[s] : JAOEsr.quality(sp.member), qWith = qNow;
@@ -645,7 +647,8 @@ final class JAOUpgrades {
                     final float qa = qNow, qb = qWith;
                     fleetGain = base[s] * (fleetValue(next, l -> JAOEsr.power(l, qb)) - fleetValue(have, l -> JAOEsr.power(l, qa)));
                 }
-                gain[s][u] = Math.max(0f, with - base[s]) + Math.max(0f, fleetGain);
+                float g = Math.max(0f, with - base[s]) + Math.max(0f, fleetGain);
+                gain[s][u] = Float.isNaN(g) || Float.isInfinite(g) ? -1f : g;
                 scored++;
                 return;
             }
@@ -904,7 +907,8 @@ final class JAOUpgrades {
             result[1] += c0 - cargo.getCredits().get();
             if (b.quality()) result[2]++; else result[0]++;
             // ESR's bay charges the overclock point through the game's story option with no bonus XP
-            if (b.overclock) ps.spendStoryPoints(1, true, null, true, 0f, "Overclocked " + JAOEsr.upgradeName(b.id) + " on " + JAOOfficers.shipName(b.member)
+            // 0.5.141: only for a level Extra System Reloaded took
+            if (b.overclock && JAOEsr.recorded) ps.spendStoryPoints(1, true, null, true, 0f, "Overclocked " + JAOEsr.upgradeName(b.id) + " on " + JAOOfficers.shipName(b.member)
                     + " (" + b.member.getHullSpec().getNameWithDesignationWithDashClass() + ")");
         } catch (Throwable t) {
             Global.getLogger(JAOUpgrades.class).error("Auto Outfitting: couldn't buy " + b.id + " on " + b.member.getShipName(), t);

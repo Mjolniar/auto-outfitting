@@ -366,6 +366,9 @@ final class JAOEsr {
         } catch (Throwable t) { return null; }
     }
 
+    /** 0.5.141: the last buyLevel wrote its level (false: paid, and Extra System Reloaded didn't take the level). */
+    static boolean recorded = true;
+
     /**
      * Buys a hull quality step the way ESR's bay does (improveQuality): pays the bill, sets the quality, records the
      * investment and syncs ESR's hullmod. Returns the bill's value, or -1 when nothing was paid.
@@ -448,7 +451,9 @@ final class JAOEsr {
             if (receipt == null) return -1f;
             float value = (float) receiptValue.invoke(receipt);
             paid = value;
+            recorded = false;
             dataSetLevel.invoke(d, u, level + 1);
+            recorded = true;
             dataSetPaid.invoke(d, u, (float) dataGetPaid.invoke(d, u) + value);
             dataAddInvested.invoke(d, value);
             return value;

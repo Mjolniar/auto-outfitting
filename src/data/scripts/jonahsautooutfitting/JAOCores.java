@@ -264,7 +264,9 @@ final class JAOCores {
         }
         for (FleetMemberAPI m : Global.getSector().getPlayerFleet().getFleetData().getMembersListCopy())
             if (m.getCaptain() != null && m.getCaptain().getAICoreId() != null) onShips.add(m.getCaptain().getAICoreId());
-        // Crab Shack's Foul Machinery: every core's points x1.5 while an officer has the skill
+        // Crab Shack's Foul Machinery: every core's points x1.5 while an officer has the skill. 0.5.141: counted in mult();
+        // the core's own memory is not written (the value grew x1.5 with every plan on a core Crab Shack never resets,
+        // and Crab Shack multiplied a placed core again)
         boolean foul = false;
         for (FleetMemberAPI m : Global.getSector().getPlayerFleet().getFleetData().getMembersListCopy()) {
             PersonAPI p = m.getCaptain();
@@ -285,12 +287,22 @@ final class JAOCores {
             if (p == null || aboard(p)) continue;
             // a mod's plugin that hands back the same person every time has one core, however many items there are
             if (!unique && e.getValue() > 1 && create(plugin, id) == p) unique = true;
-            if (foul && !p.getMemoryWithoutUpdate().contains("$cs_foulMachinery"))
-                p.getMemoryWithoutUpdate().set(AICoreOfficerPlugin.AUTOMATED_POINTS_MULT, 1.5f * p.getMemoryWithoutUpdate().getFloat(AICoreOfficerPlugin.AUTOMATED_POINTS_MULT));
             Core c = bySig.computeIfAbsent(signature(p), k -> new Core(id, coreName(id), p));
             c.free += unique ? 1 : e.getValue();
         }
         cores.addAll(bySig.values());
+        foulNow = foul;
+    }
+
+    /** 0.5.141: an officer in the fleet has Crab Shack's Foul Machinery (set by read() for each plan). */
+    private static boolean foulNow;
+
+    /**
+     * Crab Shack's Foul Machinery on a core it has not marked yet: x1.5, as its controller hullmod does once the core is
+     * on a ship (cs_controllerMod: not for persons in importantPeople, once per person by the $cs_foulMachinery flag).
+     */
+    static float foulFactor(boolean foul, boolean marked, boolean important) {
+        return foul && !marked && !important ? 1.5f : 1f;
     }
 
     /** Commodities in this cargo, by id (all of them; read keeps those with an officer plugin, as the game's picker does). */
@@ -401,6 +413,11 @@ final class JAOCores {
         float mult = mem.getFloat(AICoreOfficerPlugin.AUTOMATED_POINTS_MULT);
         String id = p.getAICoreId();
         if (id == null || m.getCaptain() == p) return mult;
+        if (foulNow) {
+            boolean important = false;
+            try { important = Global.getSector().getImportantPeople().containsPerson(p); } catch (Throwable ignored) { }
+            mult *= foulFactor(true, mem.getBoolean("$cs_foulMachinery"), important);
+        }
         // the multiplier a skill changed for the ship the core is on now
         if (mem.contains("$na_fulldive_origmult")) mult = mem.getFloat("$na_fulldive_origmult");
         if (mem.contains("$sotf_dcontingent_origmult")) mult = mem.getFloat("$sotf_dcontingent_origmult");
@@ -834,28 +851,43 @@ final class JAOCores {
         for (FleetMemberAPI m : pf.getFleetData().getMembersListCopy()) byId.put(m.getId(), m);
         Map<PersonAPI, Boolean> off = new IdentityHashMap<>();
         Set<String> skip = new HashSet<>();
-        for (String id : captains.keySet()) {
-            FleetMemberAPI m = byId.get(id);
-            PersonAPI was = m == null ? null : captainNow(m);
-            if (m == null || (was != null && !movable(was))) { skip.add(id); continue; }
-            if (was != null) off.put(was, true);
-            m.setCaptain(null);
-        }
         int changed = 0;
-        for (Map.Entry<String, PersonAPI> e : captains.entrySet()) {
-            FleetMemberAPI m = byId.get(e.getKey());
-            PersonAPI p = e.getValue();
-            if (skip.contains(e.getKey())) continue;
-            if (p != null) {
-                if (off.remove(p) == null && !take(p.getAICoreId())) {
-                    Global.getLogger(JAOCores.class).warn("Auto Outfitting: the " + p.getAICoreId() + " for " + m.getShipName() + " wasn't in cargo or storage any more");
-                    continue;
-                }
-                m.setCaptain(p);
+        // 0.5.141: a core in hand (off a ship or out of cargo, not on its new ship yet) goes to cargo when a ship's stats
+        // update throws part way; the cores taken off were lost then
+        PersonAPI inHand = null;
+        FleetMemberAPI inHandFor = null;
+        try {
+            for (String id : captains.keySet()) {
+                FleetMemberAPI m = byId.get(id);
+                PersonAPI was = m == null ? null : captainNow(m);
+                if (m == null || (was != null && !movable(was))) { skip.add(id); continue; }
+                if (was != null) off.put(was, true);
+                m.setCaptain(null);
             }
-            changed++;
+            for (Map.Entry<String, PersonAPI> e : captains.entrySet()) {
+                FleetMemberAPI m = byId.get(e.getKey());
+                PersonAPI p = e.getValue();
+                if (skip.contains(e.getKey())) continue;
+                if (p != null) {
+                    if (off.remove(p) == null && !take(p.getAICoreId())) {
+                        Global.getLogger(JAOCores.class).warn("Auto Outfitting: the " + p.getAICoreId() + " for " + m.getShipName() + " wasn't in cargo or storage any more");
+                        continue;
+                    }
+                    inHand = p;
+                    inHandFor = m;
+                    m.setCaptain(p);
+                    inHand = null;
+                }
+                changed++;
+            }
+        } finally {
+            try {
+                if (inHand != null && (inHandFor == null || inHandFor.getCaptain() != inHand)) cargo.addCommodity(inHand.getAICoreId(), 1f);
+                for (PersonAPI p : off.keySet()) cargo.addCommodity(p.getAICoreId(), 1f);
+            } catch (Throwable t) {
+                Global.getLogger(JAOCores.class).error("Auto Outfitting: couldn't put the AI cores taken off ships back into cargo", t);
+            }
         }
-        for (PersonAPI p : off.keySet()) cargo.addCommodity(p.getAICoreId(), 1f);
         try { pf.getFleetData().setSyncNeeded(); pf.getFleetData().syncIfNeeded(); } catch (Throwable ignored) { }
         int points = 0;
         try { points = Math.round(BaseSkillEffectDescription.getAutomatedPoints(pf.getFleetData(), Global.getSector().getPlayerStats())); } catch (Throwable ignored) { }

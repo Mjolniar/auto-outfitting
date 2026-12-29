@@ -101,7 +101,9 @@ public class JAOScreenButton implements EveryFrameScript {
             if (t != null && t.toLowerCase(Locale.ROOT).contains("autofit")) { autofit = rect(c); break; }
         }
         // the same size as the game's own buttons when the Autofit button is there
-        float w = autofit != null ? autofit[2] : W, h = autofit != null ? autofit[3] : H;
+        // 0.5.141: an Autofit button with no size gives the default size (a width of 0 never ended the edge walk in anchors())
+        boolean sized = autofit != null && autofit[2] >= 2f && autofit[3] >= 2f;
+        float w = sized ? autofit[2] : W, h = sized ? autofit[3] : H;
         List<String> ids = new ArrayList<>(Arrays.asList(OPTIMIZE, ANALYSE, LOCK));
         if (order) ids.add(0, OPEN);
         Plan plan = plan(rect(refit), elements(leaves, JAORefl.call(refit, "getShipDisplay")), op, autofit, w, h, ids, screen(true), screen(false));
@@ -137,6 +139,14 @@ public class JAOScreenButton implements EveryFrameScript {
 
     /** The refit panel: in the current tab of the dialog's core UI (docked) or the campaign's. Remembers that core. */
     UIPanelAPI refitPanel(CampaignUIAPI ui) {
+        UIPanelAPI[] at = locate(ui);
+        if (at == null) return null;
+        core = at[0];
+        return at[1];
+    }
+
+    /** The core UI and the refit panel in its current tab, or null. */
+    static UIPanelAPI[] locate(CampaignUIAPI ui) {
         List<Object> cores = new ArrayList<>();
         InteractionDialogAPI dialog = ui.getCurrentInteractionDialog();
         if (dialog != null) cores.add(JAORefl.call(dialog, "getCoreUI"));
@@ -145,9 +155,27 @@ public class JAOScreenButton implements EveryFrameScript {
             if (!(c instanceof UIPanelAPI)) continue;
             Object tab = JAORefl.call(c, "getCurrentTab");
             UIPanelAPI found = find(tab instanceof UIPanelAPI ? (UIPanelAPI) tab : (UIPanelAPI) c, 0);
-            if (found != null) { core = (UIPanelAPI) c; return found; }
+            if (found != null) return new UIPanelAPI[]{(UIPanelAPI) c, found};
         }
         return null;
+    }
+
+    /**
+     * 0.5.141: saves the ship on the refit screen as it is shown, the way the game's own s-mod dialog does after it spends
+     * story points (ModPickerDialogV3: saveCurrentVariant, syncWithCurrentVariant, setEditedSinceSave(false)). The refit
+     * screen's Undo then goes back to this loadout. False when the refit panel wasn't found.
+     */
+    static boolean saveShown() {
+        try {
+            UIPanelAPI[] at = locate(Global.getSector().getCampaignUI());
+            if (at == null || !JAORefl.ran(at[1], "saveCurrentVariant")) return false;
+            JAORefl.call(at[1], "syncWithCurrentVariant");
+            JAORefl.callBool(at[1], "setEditedSinceSave", false);
+            return true;
+        } catch (Throwable t) {
+            LOG.warn(TAG + "the refit screen didn't save the ship", t);
+            return false;
+        }
     }
 
     static UIPanelAPI find(UIComponentAPI c, int depth) {
@@ -196,7 +224,7 @@ public class JAOScreenButton implements EveryFrameScript {
      */
     static List<El> elements(List<UIComponentAPI> leaves, Object shipDisplay) {
         java.util.Set<Object> hints = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (UIComponentAPI c : leaves) if (c instanceof LabelAPI && HINT.equals(((LabelAPI) c).getText()) && c.getParent() != null) hints.add(c.getParent());
+        for (UIComponentAPI c : leaves) if (c instanceof LabelAPI && HINT.equals(((LabelAPI) c).getText()) && parent(c) != null) hints.add(parent(c));
         List<El> out = new ArrayList<>();
         for (UIComponentAPI c : leaves) {
             float[] r = rect(c);
@@ -204,7 +232,7 @@ public class JAOScreenButton implements EveryFrameScript {
             String t = c instanceof LabelAPI ? ((LabelAPI) c).getText() : text(c);
             boolean blank = t == null || t.trim().isEmpty();
             boolean soft = shipMarker(c, r) || (blank && (c instanceof LabelAPI || (c instanceof ButtonAPI && under(c, shipDisplay))));
-            if (!blank && c instanceof LabelAPI && hints.contains(c.getParent())) {
+            if (!blank && c instanceof LabelAPI && hints.contains(parent(c))) {
                 float tw = Math.min(r[2], ((LabelAPI) c).computeTextWidth(t));
                 r = new float[]{r[0] + r[2] - tw, r[1], tw, r[3]};
             }
@@ -216,9 +244,25 @@ public class JAOScreenButton implements EveryFrameScript {
     /** c is inside panel (up the parents). */
     static boolean under(UIComponentAPI c, Object panel) {
         if (panel == null) return false;
-        UIComponentAPI p = c.getParent();
-        for (int i = 0; p != null && i < 20; i++, p = p.getParent()) if (p == panel) return true;
+        UIComponentAPI p = parent(c);
+        for (int i = 0; p != null && i < 20; i++, p = parent(p)) if (p == panel) return true;
         return false;
+    }
+
+    private static boolean noApiParent;
+
+    /**
+     * 0.5.141: c's parent. UIComponentAPI.getParent() is missing in the 0.98a API (the buttons turned off there with a
+     * NoSuchMethodError); the game's UI classes have a public getParent() of their own on both versions.
+     */
+    static UIComponentAPI parent(UIComponentAPI c) {
+        if (c == null) return null;
+        if (!noApiParent) {
+            try { return c.getParent(); }
+            catch (LinkageError e) { noApiParent = true; }
+        }
+        Object p = JAORefl.call(c, "getParent");
+        return p instanceof UIComponentAPI ? (UIComponentAPI) p : null;
     }
 
     /**
@@ -278,7 +322,7 @@ public class JAOScreenButton implements EveryFrameScript {
             out.add(new float[]{op[0] - GAP, op[1] + op[3], -1f, -1f});
             out.add(new float[]{op[0] + op[2], op[1] + op[3] + GAP, -1f, 1f});
         }
-        for (float x = panel[0] + panel[2] - 10f; x >= panel[0] + 10f + w; x -= w / 2f) {
+        for (float x = panel[0] + panel[2] - 10f; x >= panel[0] + 10f + w; x -= Math.max(1f, w / 2f)) {
             out.add(new float[]{x, panel[1] + panel[3] - 6f, -1f, -1f});
             out.add(new float[]{x, panel[1] + 6f, -1f, 1f});
         }
@@ -315,13 +359,19 @@ public class JAOScreenButton implements EveryFrameScript {
     }
 
     void pressed(Object id) {
-        if (OPEN.equals(id)) openOrder();
-        else if (OPTIMIZE.equals(id)) openOptimize();
-        else if (ANALYSE.equals(id)) openAnalysis();
-        else if (LOCK.equals(id)) {
-            Object m = refit == null ? null : JAORefl.call(refit, "getMember");
-            if (m instanceof com.fs.starfarer.api.fleet.FleetMemberAPI) JAOLocks.toggle((com.fs.starfarer.api.fleet.FleetMemberAPI) m);
-            refreshLock(true);
+        // 0.5.141: an exception that leaves a button press closes the game
+        try {
+            if (OPEN.equals(id)) openOrder();
+            else if (OPTIMIZE.equals(id)) openOptimize();
+            else if (ANALYSE.equals(id)) openAnalysis();
+            else if (LOCK.equals(id)) {
+                Object m = refit == null ? null : JAORefl.call(refit, "getMember");
+                if (m instanceof com.fs.starfarer.api.fleet.FleetMemberAPI) JAOLocks.toggle((com.fs.starfarer.api.fleet.FleetMemberAPI) m);
+                refreshLock(true);
+            }
+        } catch (Throwable t) {
+            LOG.warn(TAG + label(String.valueOf(id)) + " didn't open", t);
+            try { closeOrder(); } catch (Throwable ignored) { }
         }
     }
 

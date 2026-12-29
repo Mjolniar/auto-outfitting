@@ -136,12 +136,13 @@ public enum JAORole {
         if (known != null) return known;
         boolean blink = false;
         if (com.fs.starfarer.api.Global.getSettings() == null) return false;
+        // 0.5.141: the hints read alone. getAIHints2() is missing in the 0.98a API; the .system file check below still runs
         try {
             com.fs.starfarer.api.combat.ShipSystemSpecAPI spec = com.fs.starfarer.api.Global.getSettings().getShipSystemSpec(system);
             blink = spec != null && spec.isRenderCopyDuringTeleport() && spec.getAIHints2() != null
                     && spec.getAIHints2().getBurstMovementPotential() >= BLINK_MIN_BURST;
         } catch (Throwable t) {
-            return false;
+            blink = false;
         }
         // 0.5.102: the .system file's type with a jump range (Diable Flicker cores, Valkyrian and JaydeePiracy teleporters:
         // no copy render or no burst hint); Energy Conversion has range 0

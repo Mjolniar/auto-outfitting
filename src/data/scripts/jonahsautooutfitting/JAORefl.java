@@ -95,6 +95,32 @@ final class JAORefl {
         try { return (Object) INVOKE.invoke(m, target, new Object[0]); } catch (Throwable t) { return null; }
     }
 
+    /** 0.5.141: target.name() for a call that must happen: false when there is no such method or it threw (logged). */
+    static boolean ran(Object target, String name) {
+        if (target == null) return false;
+        Object m = method(target.getClass(), name);
+        if (m == NONE) return false;
+        try {
+            INVOKE.invoke(m, target, new Object[0]);
+            return true;
+        } catch (Throwable t) {
+            com.fs.starfarer.api.Global.getLogger(JAORefl.class).warn("Auto Outfitting: " + name + " failed on " + target.getClass().getName(), t);
+            return false;
+        }
+    }
+
+    /** 0.5.141: target.name(boolean). False when it has no such public method or the call fails. */
+    static boolean callBool(Object target, String name, boolean arg) {
+        if (target == null) return false;
+        try {
+            Object m = (Object) GET_METHOD.invoke(target.getClass(), name, new Class<?>[]{boolean.class});
+            INVOKE.invoke(m, target, new Object[]{arg});
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** A UI panel's children (getChildrenCopy), empty for anything else. */
     static List<?> children(Object c) {
         Object kids = call(c, "getChildrenCopy");

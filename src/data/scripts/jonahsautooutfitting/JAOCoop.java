@@ -49,9 +49,13 @@ final class JAOCoop {
             deadline = System.nanoTime() + Math.max(1L, budgetMs) * 1_000_000L;
             workerTurn = true;
             lock.notifyAll();
+            // 0.5.141: an interrupt doesn't end the wait while the worker still has the turn (both threads ran at once,
+            // and every later slice ended at once); the flag is set again afterwards
+            boolean interrupted = false;
             while (workerTurn && !done) {
-                try { lock.wait(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                try { lock.wait(); } catch (InterruptedException e) { interrupted = true; }
             }
+            if (interrupted) Thread.currentThread().interrupt();
             return done;
         }
     }

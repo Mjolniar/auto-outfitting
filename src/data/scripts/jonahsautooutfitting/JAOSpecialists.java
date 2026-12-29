@@ -251,9 +251,16 @@ final class JAOSpecialists {
                 if (p.options.isEmpty()) { p.done = true; continue; }
             }
             ShipVariantAPI v = p.ship.plan != null ? p.ship.plan : fleet.variantOf.apply(p.ship.member);
-            if (Float.isNaN(p.base)) { p.base = score(p, v, null); return false; }
+            if (Float.isNaN(p.base)) {
+                p.base = score(p, v, null);
+                // 0.5.141: no base score, no pick (a base that stayed NaN was asked for again on every call)
+                if (Float.isNaN(p.base) || Float.isInfinite(p.base)) p.done = true;
+                return false;
+            }
             if (p.at < p.options.size()) { p.scores[p.at] = score(p, v, p.options.get(p.at)[0]); p.at++; return false; }
             decide(p);
+            // 0.5.141: a pick with points left is weighed again (the plan ended here with them unspent)
+            if (!p.done) return false;
         }
         done = true;
         return true;

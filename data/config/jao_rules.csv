@@ -178,7 +178,7 @@ never_remove,tahlan_cieveLink,,Tahlan: Quantum Link Device; removing it takes th
 # 0.5.45: hull_regen (fraction of hull a second;cap per second, 0 = none), shield_taken (multiplier), beams_hard (blank = every beam, or weapon ids split by ;), range_mult (every weapon)
 hull_regen,vice_field_repair_nanites,0.01;100,ET Field Repair Nanites: 1% of hull a second up to 100 while CR is above 15%
 hull_regen,vice_adaptive_entropy_arrester,0.01;100,ET Adaptive Entropy Arrester: 1% of hull a second up to 100 while CR is above 15%
-hull_regen,ix_entropy_arrester,0.01;0,IX Entropy Arrester: 1% of hull a second, no cap and no CR cost
+hull_regen,ix_entropy_arrester,0.01;0,"IX Entropy Arrester: 1% of hull a second, no cap and no CR cost"
 shield_taken,ix_reactive_combat_shields,0.8,IX Reactive Combat Shields: shield damage taken x0.5 above 60% flux; judgment: about 40% of shield time
 beams_hard,vice_adaptive_emitter_diodes,,ET Adaptive Emitter Diodes: beams deal hard flux on shields
 beams_hard,vice_laser_collimator,taclaser;vice_twin_tactical_laser;hil;vice_lrburstpd;vice_siege_burst,ET Laser Collimator: these beams deal hard flux on shields
@@ -529,9 +529,9 @@ role,arondight_longinus,Line,"Spotter hull: speed 60-120, frame sets base range 
 role,arondight_gaebolg,Line,"Spotter hull: speed 60-120, frame sets base range x2 to x3, Spotter Lattice marks a target within 4000"
 role,arondight_rhongomyniad,Line,"Spotter hull: speed 60-120, frame sets base range x2 to x3, Spotter Lattice marks a target within 4000"
 # 0.5.97: code rules for the 0.5.96 mods (plans/2026-11-26-new-mods/report.md)
-not_phase_cloak,arondight_ward,,Arondight ward: PHASE_CLOAK system on Durendal, Hauteclere and Joyeuse; its stats script never phases the ship
-not_phase_cloak,arondight_ward_flash,,Arondight ward (flash): PHASE_CLOAK system on Durendal, Hauteclere and Joyeuse; its stats script never phases the ship
-not_phase_cloak,arondight_ward_bulwark,,Arondight ward (bulwark): PHASE_CLOAK system on Durendal, Hauteclere and Joyeuse; its stats script never phases the ship
+not_phase_cloak,arondight_ward,,"Arondight ward: PHASE_CLOAK system on Durendal, Hauteclere and Joyeuse; its stats script never phases the ship"
+not_phase_cloak,arondight_ward_flash,,"Arondight ward (flash): PHASE_CLOAK system on Durendal, Hauteclere and Joyeuse; its stats script never phases the ship"
+not_phase_cloak,arondight_ward_bulwark,,"Arondight ward (bulwark): PHASE_CLOAK system on Durendal, Hauteclere and Joyeuse; its stats script never phases the ship"
 not_phase_cloak,cs_notFlareLauncher,,Crab Shack Flare Launcher: a right-click system flagged isPhaseCloak in ship_systems.csv; no phasing
 not_phase_cloak,cs_empressDash,,Crab Shack Glittering Glide: a right-click system flagged isPhaseCloak in ship_systems.csv; no phasing
 not_phase_cloak,cs_diamondBack,,Crab Shack Diamond Back: a right-click system flagged isPhaseCloak in ship_systems.csv; no phasing
@@ -557,10 +557,10 @@ never_repair,cs_exunstableshields,,Crab Shack super d-mod (tag cs_superDMod): ad
 never_repair,cs_hotwireBypass,,Crab Shack super d-mod (tag cs_superDMod): added by the Exceptional Deconstruction skill and helps the ship
 never_repair,cs_glitchedSystemCore,,Crab Shack super d-mod (tag cs_superDMod): added by the Exceptional Deconstruction skill and helps the ship
 wing_op,dpl_anomaly_fighter,20,Phase Rupture: 99999 OP listed; 20 OP under Drone Assembly Plant or Rupture Drone Factory (FighterOPCostModifier on the tag dpl_anomaly_drone)
-pd_only_size,dpl_pd_targeting_core,LARGE,Defensive Design (Euphonium, Flute, Invictus (DPL)): any large non-decorative weapon without the PD hint makes all damage the ship deals x0.1 (dpl_PDTargetingCore.DAMAGE_PENALTY)
+pd_only_size,dpl_pd_targeting_core,LARGE,"Defensive Design (Euphonium, Flute, Invictus (DPL)): any large non-decorative weapon without the PD hint makes all damage the ship deals x0.1 (dpl_PDTargetingCore.DAMAGE_PENALTY)"
 # 0.5.98: range by mount, range bands, system speed (plans/2026-11-26-new-mods/report.md)
-weapon_range,jdp_magneticAccelerator,slot:BALLISTIC+slotsize:LARGE+mount:HARDPOINT=100%,Magnetic Accelerator (Arcubus): WeaponRangeModifier +100% range on large ballistic hardpoints (WS 005, WS 013, WS 016)
-range_band,ballistic_support7s,500;600;200,Ballistic Adapters (Strider7s, Glider7s): WeaponBaseRangeModifier on non-beam non-PD ballistic and hybrid weapons: up to 500 unchanged; 500-600 becomes 500; over 600 loses 200
+weapon_range,jdp_magneticAccelerator,slot:BALLISTIC+slotsize:LARGE+mount:HARDPOINT=100%,"Magnetic Accelerator (Arcubus): WeaponRangeModifier +100% range on large ballistic hardpoints (WS 005, WS 013, WS 016)"
+range_band,ballistic_support7s,500;600;200,"Ballistic Adapters (Strider7s, Glider7s): WeaponBaseRangeModifier on non-beam non-PD ballistic and hybrid weapons: up to 500 unchanged; 500-600 becomes 500; over 600 loses 200"
 system_speed,jdp_banisher,42,Pursuit Drive (jdp_banisher): +125 speed for 6 of 18 s
 system_speed,jdp_unstableburn,64,Unstable Burn: +200 x level speed for 5.25 of 16.5 s
 system_speed,jdp_combatmasterlidararray,58,Combatmaster Lidar: +125 speed for 8.75 of 18.75 s

@@ -109,6 +109,9 @@ final class JAOShip implements JAOSearch.World {
         try {
             FleetMemberAPI real = delegate.getFleetMember();
             if (real != null && real.getId() != null) scratch.setId(real.getId());
+            // 0.5.141: and its name (a new member has none; Crab Shack's Eternal Vigil reads it and was skipped)
+            String name = real == null ? null : real.getShipName();
+            scratch.setShipName(name != null ? name : work.getHullSpec().getHullName());
         } catch (Throwable ignored) { }
         PersonAPI player = Global.getSector() == null ? null : Global.getSector().getPlayerPerson();
         CampaignFleetAPI fleet = Global.getSector() == null ? null : Global.getSector().getPlayerFleet();
@@ -221,10 +224,12 @@ final class JAOShip implements JAOSearch.World {
     /** Ordnance Expertise, Energy Weapon Mastery and Polarized Armor numbers from the game's classes (defaults if missing). */
     private static void readSkillNumbers() {
         if (oeFlux >= 0f) return;
-        float f = 1.5f, c = 20f, near = 600f, far = 1000f, spd = 20f, emp = 50f;
+        // 0.5.141: no speed bonus when the skill has none (0.98a), and each number read on its own
+        float f = 1.5f, c = 20f, near = 600f, far = 1000f, spd = 0f, emp = 50f;
         try { f = com.fs.starfarer.api.impl.campaign.skills.OrdnanceExpertise.FLUX_PER_OP; c = com.fs.starfarer.api.impl.campaign.skills.OrdnanceExpertise.CAP_PER_OP; } catch (Throwable ignored) { }
         try { near = com.fs.starfarer.api.impl.campaign.skills.EnergyWeaponMastery.MIN_RANGE; far = com.fs.starfarer.api.impl.campaign.skills.EnergyWeaponMastery.MAX_RANGE; } catch (Throwable ignored) { }
-        try { spd = com.fs.starfarer.api.impl.campaign.skills.PolarizedArmor.MAX_SPEED_BONUS; emp = com.fs.starfarer.api.impl.campaign.skills.PolarizedArmor.EMP_BONUS_PERCENT; } catch (Throwable ignored) { }
+        try { spd = com.fs.starfarer.api.impl.campaign.skills.PolarizedArmor.MAX_SPEED_BONUS; } catch (Throwable ignored) { }
+        try { emp = com.fs.starfarer.api.impl.campaign.skills.PolarizedArmor.EMP_BONUS_PERCENT; } catch (Throwable ignored) { }
         oeFlux = f; oeCap = c; ewmNear = near; ewmFar = far; paSpeed = spd; paEmp = emp;
     }
 

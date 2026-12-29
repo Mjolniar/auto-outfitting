@@ -199,7 +199,7 @@ final class JAOOrderPanel extends JAOOverlayPanel {
     }
 
     @Override
-    public void buttonPressed(Object id) {
+    void onButton(Object id) {
         if ("close".equals(id)) {
             closing();
             close.run();

@@ -51,9 +51,9 @@ final class JAOPlanTimes {
             if (text == null || text.trim().isEmpty()) return;
             JSONObject o = new JSONObject(text);
             // 0.5.72: "cpuRate" (the planner's own time); 0.5.67's rate0/rate1 and 0.5.68's rate (waiting time) are left out
-            rate = sane((float) o.optDouble("cpuRate", rate), rate);
+            rate = ranged(sane((float) o.optDouble("cpuRate", rate), rate), DEFAULT_RATE);
             duty = Math.max(0.05f, Math.min(1f, sane((float) o.optDouble("duty", duty), duty)));
-            cell = sane((float) o.optDouble("cell", cell), cell);
+            cell = ranged(sane((float) o.optDouble("cell", cell), cell), DEFAULT_CELL);
             passes = Math.max(1f, Math.min(3f, sane((float) o.optDouble("passes", passes), passes)));
         } catch (Throwable t) {
             Global.getLogger(JAOPlanTimes.class).warn("Auto Outfitting: couldn't read " + FILE + "; using the default planning times", t);
@@ -72,6 +72,11 @@ final class JAOPlanTimes {
         } catch (Throwable t) {
             Global.getLogger(JAOPlanTimes.class).warn("Auto Outfitting: couldn't save " + FILE, t);
         }
+    }
+
+    /** 0.5.141: a stored value more than x100 off the default is not one this mod wrote: the default stands. */
+    static float ranged(float v, float def) {
+        return v < def / 100f || v > def * 100f ? def : v;
     }
 
     static float sane(float v, float def) {

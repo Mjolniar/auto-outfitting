@@ -39,6 +39,8 @@ public class JAOModPlugin extends BaseModPlugin {
         if (!mine()) return;
         JAOOptimizer.memoClear();
         JAOFleetPlan.keptClear();
+        JAOPreview.clear();
+        JAOLocks.prune();
         if (!JAOSettings.load()) {
             Global.getLogger(JAOModPlugin.class).warn("Auto Outfitting: LunaLib settings not loaded; using " + JAOSettings.FILE);
             JAOSettings.load(false);

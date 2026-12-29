@@ -51,7 +51,32 @@ abstract class JAOOverlayPanel implements CustomUIPanelPlugin {
     /** Called once the panel exists: the result straight away, or the progress view until work() is done. */
     void build(CustomPanelAPI inner) {
         this.inner = inner;
-        if (work()) finishBuild(); else showProgress();
+        try {
+            if (work()) finishBuild(); else showProgress();
+        } catch (Throwable t) {
+            // 0.5.141: an error while the panel is built (another mod's script, bad mod data) stays inside the panel
+            failed = true;
+            built = true;
+            Global.getLogger(getClass()).warn("Auto Outfitting: " + title() + " couldn't be built", t);
+            try {
+                clear();
+                TooltipMakerAPI e = element(width() - 20f, 60f, false, 10f, 10f);
+                e.addSectionHeading(title(), Alignment.MID, 0f);
+                e.addPara("This panel ran into an error and has nothing to show. The error is in starsector.log.", 8f, Misc.getNegativeHighlightColor());
+                closeButton();
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    /** 0.5.141: set once a callback failed; the panel then only closes. */
+    private boolean failed;
+
+    /** 0.5.141: an exception that leaves a UI callback closes the game, so it ends here: logged, then the panel closes. */
+    private void fail(String where, Throwable t) {
+        failed = true;
+        Global.getLogger(getClass()).warn("Auto Outfitting: " + title() + " closed after an error in " + where, t);
+        try { close.run(); }
+        catch (Throwable t2) { try { closing(); } catch (Throwable ignored) { } }
     }
 
     /** Starts over: the progress view until work() is done again (a setting in the result changed). */
@@ -77,7 +102,13 @@ abstract class JAOOverlayPanel implements CustomUIPanelPlugin {
     }
 
     @Override
-    public void advance(float amount) {
+    public final void advance(float amount) {
+        if (failed) return;
+        try { onAdvance(amount); } catch (Throwable t) { fail("its frame update", t); }
+    }
+
+    /** The panel's frame update (advance, with the catch around it). */
+    void onAdvance(float amount) {
         if (inner == null || built) return;
         if (work()) { finishBuild(); return; }
         sinceProgress += amount;
@@ -131,7 +162,16 @@ abstract class JAOOverlayPanel implements CustomUIPanelPlugin {
     }
 
     @Override
-    public void buttonPressed(Object id) {
+    public final void buttonPressed(Object id) {
+        if (failed) {
+            if ("close".equals(id)) { try { close.run(); } catch (Throwable ignored) { } }
+            return;
+        }
+        try { onButton(id); } catch (Throwable t) { fail("a button press", t); }
+    }
+
+    /** A button of the panel was pressed (buttonPressed, with the catch around it). */
+    void onButton(Object id) {
         if ("close".equals(id)) close.run();
     }
 

@@ -120,6 +120,9 @@ public class JAOGoals {
                 int free = row.indexOf(null);
                 if (free < 0) break;
                 ShipVariantAPI v = template.clone();
+                // 0.5.141: its own id. The game's addToVisible ends by taking the id it was given out of the saved designs,
+                // and a clone of a design the player saved carried that design's id
+                v.setHullVariantId("jao_optimal_" + com.fs.starfarer.api.util.Misc.genUID());
                 v.setVariantDisplayName(style == JAOStyle.AUTO || style == JAOSettings.style && !JAOSettings.allStyles ? PREFIX : PREFIX + " (" + style.label + ")");
                 v.addTag(TAG + style.name());
                 h.addToVisible.invoke(svd, free, v);

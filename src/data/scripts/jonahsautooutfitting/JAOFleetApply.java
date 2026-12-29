@@ -1137,7 +1137,7 @@ final class JAOFleetApply {
         try { Global.getSector().getPlayerFleet().getFleetData().syncIfNeeded(); } catch (Throwable ignored) { }
         if (refit != null) {
             JAORefl.call(refit, "syncWithCurrentVariant");
-            JAORefl.call(refit, "saveCurrentVariant");
+            if (!JAORefl.ran(refit, "saveCurrentVariant")) Global.getLogger(JAOFleetApply.class).warn("Auto Outfitting: the refit screen didn't save the ship it shows after the apply");
         }
         // the screen's save can write over ESR's hullmod on the shown ship: ESR syncs the changed ships again
         if (augments != null) {

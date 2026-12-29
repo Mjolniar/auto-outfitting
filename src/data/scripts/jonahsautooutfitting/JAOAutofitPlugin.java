@@ -55,6 +55,7 @@ public class JAOAutofitPlugin extends CoreAutofitPlugin {
             if (style == null && isChecked(JAOGoals.OPTION)) style = JAOSettings.style;
         }
         if (style == null) {
+            try { JAOPreview.otherGoal(this); } catch (Throwable ignored) { }
             super.doFit(current, target, maxSMods, delegate);
             return;
         }
@@ -77,13 +78,16 @@ public class JAOAutofitPlugin extends CoreAutofitPlugin {
         ShipVariantAPI before = null;
         try { before = current.clone(); }
         catch (Throwable t) { Global.getLogger(JAOAutofitPlugin.class).warn("Auto Outfitting: couldn't copy " + current.getHullSpec().getHullId() + "'s loadout before the Optimal fit", t); }
+        JAOOptimizer fit = null;
         try {
             fittedWeapons.clear();
             fittedFighters.clear();
-            new JAOOptimizer(this, current, maxSMods, delegate, style).run();
+            fit = new JAOOptimizer(this, current, maxSMods, delegate, style);
+            fit.run();
+            saveAfterStory(fit, current);
         } catch (Throwable t) {
             // 0.5.93: a cancelled station fit (startFit) just ends
-            if (t instanceof JAOCoop.Cancelled) throw (JAOCoop.Cancelled) t;
+            if (t instanceof JAOCoop.Cancelled) { saveAfterStory(fit, current); throw (JAOCoop.Cancelled) t; }
             // never leave the player with a half-stripped ship: log it and fall back to the game's fit of a stock goal,
             // or (0.5.60, a hull with no stock goal) of the loadout it had
             Global.getLogger(JAOAutofitPlugin.class).error("Auto Outfitting: Optimal fit failed for "
@@ -99,7 +103,12 @@ public class JAOAutofitPlugin extends CoreAutofitPlugin {
                 for (java.util.Map.Entry<String, AvailableFighter> e : fittedFighters.entrySet()) if (e.getValue() != null && e.getValue().getSubmarket() != null) boughtF.put(e.getKey(), e.getValue());
                 fittedWeapons.clear();
                 fittedFighters.clear();
-                super.doFit(current, fallback, maxSMods, delegate);
+                // 0.5.141: a second failure, in the game's fit, ends here too (the ship stays as that fit left it)
+                try { super.doFit(current, fallback, maxSMods, delegate); }
+                catch (Throwable t3) {
+                    if (t3 instanceof JAOCoop.Cancelled) throw (JAOCoop.Cancelled) t3;
+                    Global.getLogger(JAOAutofitPlugin.class).error("Auto Outfitting: the game's autofit failed too for " + current.getHullSpec().getHullId(), t3);
+                }
                 try {
                     // 0.5.113: the ship and its modules (module records carry the module variant's id)
                     java.util.List<ShipVariantAPI> vs = new java.util.ArrayList<>();
@@ -123,6 +132,20 @@ public class JAOAutofitPlugin extends CoreAutofitPlugin {
                     Global.getLogger(JAOAutofitPlugin.class).warn("Auto Outfitting: couldn't keep the purchase records after the fallback fit", t2);
                 }
             }
+            saveAfterStory(fit, current);
+        }
+    }
+
+    /**
+     * 0.5.141: a Confirm that spent story points on s-mods saves the ship, as the game's own s-mod dialog does. The fit was
+     * on the refit screen's working loadout only, and Undo dropped the s-mods while the story points stayed spent.
+     */
+    private static void saveAfterStory(JAOOptimizer fit, ShipVariantAPI current) {
+        if (fit == null || !fit.storySpent) return;
+        fit.storySpent = false;
+        if (!JAOScreenButton.saveShown()) {
+            Global.getLogger(JAOAutofitPlugin.class).warn("Auto Outfitting: story points were spent on s-mods for "
+                    + current.getHullSpec().getHullId() + " and the refit screen was not found; the ship was not saved");
         }
     }
 

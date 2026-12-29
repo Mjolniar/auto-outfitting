@@ -78,7 +78,8 @@ final class JAOAnalysisPanel extends JAOOverlayPanel {
         list.addSectionHeading("Recommendations", Alignment.MID, 0f);
         List<String> recs = recommendations(fleet, shieldShort, armorShort);
         if (recs.isEmpty()) list.addPara("The fleet's balanced, so there's nothing to re-fit.", 4f, good);
-        for (String r : recs) list.addPara(esc(BULLET + r), 4f);
+        // 0.5.141: this addPara doesn't format its text, so a percent sign stays single
+        for (String r : recs) list.addPara(BULLET + r, 4f);
         list.addSectionHeading("Ships", Alignment.MID, 10f);
         List<JAOFleetContext.Ship> ships = new ArrayList<>(fleet.perShip);
         ships.sort(Comparator.comparingInt((JAOFleetContext.Ship s) -> -s.member.getHullSpec().getHullSize().ordinal()).thenComparing(s -> name(s)));
@@ -118,7 +119,7 @@ final class JAOAnalysisPanel extends JAOOverlayPanel {
     }
 
     @Override
-    public void buttonPressed(Object id) {
+    void onButton(Object id) {
         if ("close".equals(id)) close.run();
         else if ("optimize".equals(id) && optimize != null) optimize.run();
     }

@@ -495,6 +495,8 @@ long s0 = System.nanoTime();
 
     /** 0.5.95: set on a module's fit; its OP-unused and drawback notes go to this fit (its ship or station). */
     JAOOptimizer parentFit;
+    /** 0.5.141: this run spent story points on s-mods, on the ship or one of its modules (set on the ship's fit). */
+    boolean storySpent;
     /** 0.5.95: "674 on module_hightech_hangar" -> how many modules had it. */
     final Map<String, Integer> moduleUnused = new LinkedHashMap<>();
     /** 0.5.95: drawback hullmods that would fit a module's spare OP. */
@@ -1331,6 +1333,7 @@ long s0 = System.nanoTime();
             for (String id : smods) if (!current.hasHullMod(id)) current.addMod(id);
             return 0;
         }
+        (parentFit != null ? parentFit : this).storySpent = true;
         for (String id : smods) {
             current.addPermaMod(id, true);
             SModRecord rec = new SModRecord(delegate.getFleetMember());

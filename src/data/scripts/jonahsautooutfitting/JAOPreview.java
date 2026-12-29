@@ -114,6 +114,27 @@ final class JAOPreview {
         return true;
     }
 
+    /**
+     * 0.5.141: doFit took a goal that is not the Optimal fit. A redraw being delivered counts as shown (the player picked
+     * another goal while the fit ran); an Optimal preview job this plugin started ends.
+     */
+    static void otherGoal(Object owner) {
+        if (delivering) { delivered = true; return; }
+        JAOPreview r = running;
+        if (r != null && r.owner == owner && Thread.currentThread() == r.thread) end(r);
+    }
+
+    /** 0.5.141: on game load. A job left by a closed dialog ends, and the progress line's label and panel are let go. */
+    static void clear() {
+        try {
+            JAOPreview r = running;
+            if (r != null) end(r);
+            else progress(null, null);
+        } catch (Throwable ignored) { }
+        running = null;
+        delivering = delivered = false;
+    }
+
     /** Game thread, every frame while the dialog is open (it asks the plugin for its credit cost each frame). */
     static void tick(Object owner) {
         JAOPreview r = running;

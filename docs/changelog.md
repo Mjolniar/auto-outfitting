@@ -1,5 +1,28 @@
 # Patch notes
 
+## 0.5.141 - 2026-12-29
+
+- S-mods: Fixed the refit screen's Undo removing s-mods that an Optimal fit from the Autofit dialog had paid story points for. The ship is saved after such a fit.
+- Crab Shack: Fixed Foul Machinery's automated points multiplier being applied a second time to AI cores Optimize fleet had looked at.
+- Crab Shack: Eternal Vigil counts in the build score.
+- Specialists: Fixed skill picks stopping after one skill when the last specialist had two or more open points.
+- Refit screen buttons: Fixed the buttons turning off on Starsector 0.98a.
+- Refit screen buttons: The button layout handles an Autofit button with no width.
+- Panels: An error in a panel's button press or frame update is logged and the panel closes.
+- Autofit dialog: Fixed Optimal previews running in one step for the rest of the session after another goal was picked while a preview ran.
+- Autofit dialog: A preview left running by a closed dialog ends on game load.
+- Autofit dialog: Fixed the Optimal goal removing a saved design of the same hull from the game's saved designs.
+- Autofit: A failure in the game's own fit after a failed Optimal fit is logged.
+- Fleet analysis: Fixed recommendations showing a doubled percent sign.
+- Locks: Locks and s-mod wait timers of ships no longer owned are removed on game load.
+- Upgrades: Planning finishes when a ship's build score has no value. That ship gets no upgrades by gain.
+- Upgrades: An overclock story point is spent only when Extra System Reloaded recorded the level.
+- AI cores: Cores taken off ships go to cargo when a ship's update fails during the move.
+- Planning: An interrupt of the game thread does not end a planning slice early.
+- Plan times: Stored timing values far from the defaults are replaced by the defaults on load.
+- Starsector 0.98a: Systems that render a teleport copy are checked through their .system file. Polarized Armor adds no top speed.
+- Data: Quoted 7 notes in jao_rules.csv that contained commas.
+
 ## 0.5.140 - 2026-12-16
 
 - Ship systems: Fits count 121 more ship systems from the game and from mods, such as the SEEKER Time Splitter, the Tahlan drives and Yunru's Spear Charge.
